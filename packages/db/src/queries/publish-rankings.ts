@@ -28,12 +28,12 @@ import {
   seasonTypeAndNumberToLegacyWeek,
 } from "./weeks";
 
-export type CalendarWeekParams = {
+type CalendarWeekParams = {
   seasonType: number;
   weekNumber: number;
 };
 
-export function resolveCalendarWeekParams({
+function resolveCalendarWeekParams({
   weekKey,
   seasonType,
   weekNumber,
@@ -250,7 +250,7 @@ export async function listLegacyWeeksForSportYear({
   });
 }
 
-export async function getBallotEntriesForPollWeek({
+async function getBallotEntriesForPollWeek({
   pollId,
   weekId,
 }: {

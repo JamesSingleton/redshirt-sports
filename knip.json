@@ -1,0 +1,52 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "workspaces": {
+    ".": {
+      "entry": [
+        "sanity.blueprint.ts"
+      ]
+    },
+    "apps/functions": {
+      "entry": [
+        "*/index.ts",
+        "*/*.test.ts"
+      ]
+    },
+    "apps/studio": {
+      "entry": [
+        "sanity.config.ts",
+        "sanity.cli.ts",
+        "migrations/**/index.ts",
+        "scripts/**/*.{ts,mts,js,mjs}"
+      ],
+      "ignore": [
+        "dist/**",
+        "coverage/**"
+      ]
+    },
+    "apps/web": {
+      "entry": [
+        "e2e/**/*.ts",
+        "vitest.phase1-coverage-excludes.ts",
+        "__tests__/mocks/*.ts"
+      ],
+      "ignore": [
+        "coverage/**",
+        "test-results/**"
+      ]
+    },
+    "packages/db": {
+      "entry": [
+        "cli/*.{ts,mts}",
+        "seeds/*.ts",
+        "perf/**/*.{ts,mts}",
+        "integration/**/*.ts",
+        "src/playoff-bracket/print-seed-sql.ts"
+      ]
+    }
+  },
+  "ignore": [
+    ".agents/**",
+    "packages/db/scripts/**"
+  ]
+}

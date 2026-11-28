@@ -1,4 +1,4 @@
-export const SCORE_GAME_STATUSES = [
+const SCORE_GAME_STATUSES = [
   "scheduled",
   "in_progress",
   "final",
@@ -23,7 +23,7 @@ export type ScoreGame = {
   away: ScoreSide;
 };
 
-export type ScoreSide = {
+type ScoreSide = {
   /** Provider team id: ESPN numeric id, or the NCAA SEO slug. */
   externalId: string | null;
   name: string;

@@ -21,7 +21,7 @@ export type PollWeekNumberOne = {
   pollHref: string;
 };
 
-export type PollHistoryTeamRow = {
+type PollHistoryTeamRow = {
   teamId: string;
   teamName: string;
   teamShortName: string;

@@ -1,4 +1,4 @@
-import { and, eq, lt, sql } from "drizzle-orm";
+import { and, eq, lt } from "drizzle-orm";
 
 import { primaryDb as db } from "../../client";
 import { ratingJobsTable, ratingRunsTable } from "../../schema";
@@ -189,20 +189,4 @@ export async function unpublishWeek(
     )
     .returning({ id: ratingRunsTable.id });
   return result.length;
-}
-
-/** Drop draft runs that were never published and are older than the latest run for their week. */
-export async function pruneDrafts(
-  poolId: string,
-  keepPerWeek = 5,
-): Promise<void> {
-  await db.execute(sql`
-    delete from rating_runs r
-    using (
-      select id, row_number() over (partition by week_id order by computed_at desc) as position
-      from rating_runs
-      where pool_id = ${poolId} and status = 'draft'
-    ) ranked
-    where r.id = ranked.id and ranked.position > ${keepPerWeek}
-  `);
 }

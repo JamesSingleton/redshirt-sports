@@ -13,7 +13,7 @@ import {
 import { getCachedPortalCycles, getCachedPortalWire } from "@/lib/portal-data";
 
 /** Moves the hub lists across all sports. */
-export const HUB_LATEST_MOVES = 10;
+const HUB_LATEST_MOVES = 10;
 
 export interface HubSport {
   sport: string;

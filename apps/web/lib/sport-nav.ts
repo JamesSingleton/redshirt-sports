@@ -1,5 +1,5 @@
 /** Nav labels — §32.7, phase1/index.html */
-export const SPORT_NAV_LABEL: Record<string, string> = {
+const SPORT_NAV_LABEL: Record<string, string> = {
   football: "College Football",
   "mens-basketball": "Men's Basketball",
   "womens-basketball": "Women's Basketball",

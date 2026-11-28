@@ -56,7 +56,7 @@ export function formatRankRange(
   return low === high ? `${low}` : `${low}–${high}`;
 }
 
-export const SORT_KEYS = [
+const SORT_KEYS = [
   "sor",
   "power",
   "sos",

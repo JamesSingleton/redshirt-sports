@@ -23,7 +23,6 @@
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.9",
-    "@portabletext/react": "^8.0.2",
     "@portabletext/to-html": "^6.0.0",
     "@redshirt-sports/analytics": "workspace:*",
     "@redshirt-sports/auth": "workspace:*",
@@ -33,9 +32,7 @@
     "@redshirt-sports/observability": "workspace:*",
     "@redshirt-sports/sanity": "workspace:*",
     "@redshirt-sports/ui": "workspace:*",
-    "@sanity/asset-utils": "^2.3.0",
     "@sanity/client": "catalog:",
-    "@sanity/image-url": "^2.2.0",
     "@sentry/nextjs": "catalog:",
     "@t3-oss/env-nextjs": "^0.13.11",
     "@upstash/ratelimit": "^2.2.3",

@@ -12,7 +12,7 @@ export function isAllCaps(text: string): boolean {
   return upper / alpha.length > 0.8;
 }
 
-export function hasWhitespaceProblem(text: string): boolean {
+function hasWhitespaceProblem(text: string): boolean {
   return text !== text.trim() || /\s{2,}/.test(text);
 }
 
@@ -320,6 +320,3 @@ export function heroImageFindings(
   }
   return findings;
 }
-
-export const hasErrors = (findings: Finding[]) =>
-  findings.some((finding) => finding.level === "error");

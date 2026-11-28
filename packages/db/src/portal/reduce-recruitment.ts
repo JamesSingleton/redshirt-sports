@@ -14,7 +14,7 @@ export interface RecruitmentSchool {
   schoolName: string | null;
 }
 
-export interface RecruitmentOffer extends RecruitmentSchool {
+interface RecruitmentOffer extends RecruitmentSchool {
   eventId: number;
   occurredAt: Date;
 }
@@ -53,7 +53,7 @@ function sameSchool(a: RecruitmentSchool, b: RecruitmentSchool) {
 }
 
 /** Voided events dropped, oldest first; ties broken by id so the order is stable. */
-export function liveEventsInOrder<T extends RecruitmentEventInput>(
+function liveEventsInOrder<T extends RecruitmentEventInput>(
   events: readonly T[],
 ): T[] {
   return events

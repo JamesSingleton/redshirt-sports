@@ -54,7 +54,7 @@ export function collapseDuplicateTeams(
  * (a stale nickname in our data could otherwise tip it), and the runner-up on either
  * side trails by a clear margin.
  */
-export const AUTO_ACCEPT = {
+const AUTO_ACCEPT = {
   /** Name overlap before the mascot bonus ("St. Thomas" vs "St. Thomas (MN)" is 0.8). */
   minNameScore: 0.75,
   /** Gap to the next-best candidate, on the team's side and on the school's. */
@@ -93,7 +93,7 @@ export type ReviewReason =
   /** Two candidates are too close to call (often provider duplicates). */
   | "ambiguous";
 
-export type ReviewItem = {
+type ReviewItem = {
   schoolId: string;
   schoolName: string;
   reason: ReviewReason;

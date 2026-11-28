@@ -1,4 +1,4 @@
-export type BracketHost = "higherSeed" | "neutral";
+type BracketHost = "higherSeed" | "neutral";
 
 export type BracketSlotSpec = {
   key: string;

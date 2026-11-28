@@ -40,7 +40,7 @@ export type BracketTeamStats = {
   results: TeamResult[];
 };
 
-export type BracketStatsAsOf = {
+type BracketStatsAsOf = {
   pollWeek: number | null;
   ratingsWeek: number | null;
   /** Teams in the ratings pool that week, the denominator for ranks. */

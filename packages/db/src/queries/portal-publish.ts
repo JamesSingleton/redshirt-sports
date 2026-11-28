@@ -341,14 +341,14 @@ export async function pushPortal({
   });
 }
 
-export async function markPortalPushRevalidated(pushId: number) {
+async function markPortalPushRevalidated(pushId: number) {
   await db
     .update(portalPushesTable)
     .set({ revalidatedAt: sql`now()`, error: null })
     .where(eq(portalPushesTable.id, pushId));
 }
 
-export async function markPortalPushFailed(pushId: number, error: unknown) {
+async function markPortalPushFailed(pushId: number, error: unknown) {
   const message = error instanceof Error ? error.message : String(error);
   await db
     .update(portalPushesTable)

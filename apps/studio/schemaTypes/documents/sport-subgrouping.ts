@@ -9,7 +9,7 @@ import {
 import { API_VERSION } from "@/utils/constant";
 import { createSlug, isUniqueWithinType } from "@/utils/slug";
 
-export const SUBGROUPING_KINDS = [
+const SUBGROUPING_KINDS = [
   {
     title: "NCAA designation: the NCAA defines who is in it (FBS, FCS)",
     value: "official",

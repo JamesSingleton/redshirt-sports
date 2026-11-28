@@ -12,9 +12,9 @@ export type PickRecord = {
   averageMiss: number;
 };
 
-export type WeekRecord = PickRecord & { label: string };
-export type SeasonRecord = PickRecord & { year: number };
-export type MarginBucket = PickRecord & { label: string };
+type WeekRecord = PickRecord & { label: string };
+type SeasonRecord = PickRecord & { year: number };
+type MarginBucket = PickRecord & { label: string };
 
 const MARGIN_BUCKETS: Array<[string, number, number]> = [
   ["Toss-up (under 3)", 0, 3],
@@ -33,7 +33,7 @@ function bucketOf(predicted: number): number {
 }
 
 /** Totals per week and bucket, the shape Postgres returns (see listPoolPredictionGroups). */
-export function groupPredictions(
+function groupPredictions(
   predictions: PoolPrediction[],
 ): PoolPredictionGroup[] {
   const groups = new Map<string, PoolPredictionGroup>();

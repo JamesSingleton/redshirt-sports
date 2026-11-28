@@ -26,7 +26,7 @@ import { MARGIN_EDGES } from "@/lib/ratings/accuracy";
  * Publish and rollback expire these tags immediately (cron or admin). The long
  * lifetime is only the backup for a missed revalidation.
  */
-export const RATINGS_CACHE_LIFE = {
+const RATINGS_CACHE_LIFE = {
   stale: 300,
   revalidate: 604800,
   expire: 2592000,
@@ -39,7 +39,7 @@ export async function getCachedPublicPools() {
   return listPublicPools();
 }
 
-export async function getCachedPool(sport: string, pool: string) {
+async function getCachedPool(sport: string, pool: string) {
   "use cache: remote";
   cacheTag(RATINGS_CACHE_TAG, ratingsPoolTag(sport, pool));
   cacheLife(RATINGS_CACHE_LIFE);
@@ -57,7 +57,7 @@ export async function getCachedWeeks(
   return listPublishedWeeks(poolId);
 }
 
-export async function getCachedRun(sport: string, pool: string, runId: string) {
+async function getCachedRun(sport: string, pool: string, runId: string) {
   "use cache: remote";
   cacheTag(RATINGS_CACHE_TAG, ratingsPoolTag(sport, pool));
   cacheLife(RATINGS_CACHE_LIFE);
@@ -68,7 +68,7 @@ export async function getCachedRun(sport: string, pool: string, runId: string) {
  * Every team's game-by-game explanation in a run. Only the team sheets
  * page and the JSON download need these; tables and archives skip them.
  */
-export async function getCachedRunExplanations(
+async function getCachedRunExplanations(
   sport: string,
   pool: string,
   runId: string,

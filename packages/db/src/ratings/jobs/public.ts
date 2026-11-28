@@ -500,7 +500,7 @@ async function readListPoolPredictionGroups(
   }));
 }
 
-export type TeamRatingsWeek = {
+type TeamRatingsWeek = {
   segment: string;
   label: string;
   sor: number | null;

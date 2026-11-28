@@ -13,7 +13,7 @@
  * the player page can find its articles with an exact match.
  */
 /** `redshirt` is our own transfer portal players: the id is the one in `/players/<name>-<id>`. */
-export const EXTERNAL_PROVIDERS = ["espn", "ncaa", "redshirt"] as const;
+const EXTERNAL_PROVIDERS = ["espn", "ncaa", "redshirt"] as const;
 export type ExternalProvider = (typeof EXTERNAL_PROVIDERS)[number];
 
 export type ExternalRef = {

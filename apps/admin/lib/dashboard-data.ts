@@ -10,8 +10,7 @@ import {
 } from "@/lib/build-dashboard-data";
 import { timedStep } from "@/lib/slow-steps";
 
-export type { DashboardData, DashboardPanel } from "@/lib/build-dashboard-data";
-export { buildDashboardData } from "@/lib/build-dashboard-data";
+export type { DashboardData } from "@/lib/build-dashboard-data";
 
 export async function getDashboardData(): Promise<DashboardData> {
   await requireArea("admin");

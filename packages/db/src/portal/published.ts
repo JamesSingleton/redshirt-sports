@@ -21,19 +21,19 @@ import {
 
 const isoDate = z.string().min(1);
 
-export const publishedSchoolSchema = z.object({
+const publishedSchoolSchema = z.object({
   schoolId: z.string().optional(),
   schoolName: z.string().optional(),
 });
 
-export const publishedPlacementSchema = publishedSchoolSchema.extend({
+const publishedPlacementSchema = publishedSchoolSchema.extend({
   divisionId: z.string().optional(),
   /** FBS, FCS, Mid-Major, Power Conferences. Absent where the level has none. */
   subdivisionId: z.string().optional(),
   conferenceId: z.string().optional(),
 });
 
-export const publishedEventSchema = publishedSchoolSchema.extend({
+const publishedEventSchema = publishedSchoolSchema.extend({
   id: z.number(),
   type: z.enum(RECRUITMENT_EVENT_TYPES),
   occurredAt: isoDate,
@@ -41,19 +41,19 @@ export const publishedEventSchema = publishedSchoolSchema.extend({
   superseded: z.boolean(),
 });
 
-export const publishedOfferSchema = publishedSchoolSchema.extend({
+const publishedOfferSchema = publishedSchoolSchema.extend({
   eventId: z.number(),
   occurredAt: isoDate,
 });
 
 /** Reported contact or a visit: interest that isn't an offer. */
-export const publishedInterestSchema = publishedSchoolSchema.extend({
+const publishedInterestSchema = publishedSchoolSchema.extend({
   eventId: z.number(),
   type: z.enum(["contacted", "visit_scheduled", "visited"]),
   occurredAt: isoDate,
 });
 
-export const publishedRecruitmentSchema = z.object({
+const publishedRecruitmentSchema = z.object({
   id: z.number(),
   kind: z.enum(RECRUITMENT_KINDS),
   cycleYear: z.number(),
@@ -73,12 +73,12 @@ export const publishedRecruitmentSchema = z.object({
   interest: z.array(publishedInterestSchema).optional(),
 });
 
-export const publishedEnrollmentSchema = publishedSchoolSchema.extend({
+const publishedEnrollmentSchema = publishedSchoolSchema.extend({
   startYear: z.number(),
   endYear: z.number().optional(),
 });
 
-export const publishedPlayerSportSchema = z.object({
+const publishedPlayerSportSchema = z.object({
   sportId: z.string(),
   sportSlug: z.string(),
   position: z.string().optional(),
@@ -139,6 +139,5 @@ export const publishedWireRowSchema = publishedSchoolSchema.extend({
 });
 
 export type PublishedPlayerDoc = z.infer<typeof publishedPlayerDocSchema>;
-export type PublishedRedirectDoc = z.infer<typeof publishedRedirectDocSchema>;
 export type PublishedWireRow = z.infer<typeof publishedWireRowSchema>;
 export type PublishedRecruitment = z.infer<typeof publishedRecruitmentSchema>;

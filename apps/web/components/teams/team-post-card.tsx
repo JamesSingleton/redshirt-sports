@@ -1,7 +1,4 @@
-import type {
-  PostsBySchoolAndStoryTypeQueryResult,
-  PostsBySchoolQueryResult,
-} from "@redshirt-sports/sanity/types";
+import type { PostsBySchoolQueryResult } from "@redshirt-sports/sanity/types";
 import { cn } from "@redshirt-sports/ui/lib/utils";
 import Link from "next/link";
 import type { StegaBranded } from "next-sanity";
@@ -14,10 +11,7 @@ export { TeamRelativeDate };
 import { ArticleHeroTransition } from "@/components/view-transitions/article-hero-transition";
 import { NAV_FORWARD_TRANSITION } from "@/lib/view-transition-nav";
 
-export type TeamPost = StegaBranded<
-  | PostsBySchoolQueryResult["posts"][number]
-  | PostsBySchoolAndStoryTypeQueryResult[number]
->;
+export type TeamPost = StegaBranded<PostsBySchoolQueryResult["posts"][number]>;
 
 const DEFAULT_SPORT_CATEGORY = {
   label: "College News",

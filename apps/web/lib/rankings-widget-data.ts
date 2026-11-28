@@ -15,10 +15,10 @@ import {
   type Movement,
 } from "@/lib/rankings-movement";
 
-export const FOOTBALL_WIDGET_DIVISIONS = ["fcs", "fbs", "d2", "d3"] as const;
-export const BASKETBALL_WIDGET_DIVISIONS = ["d1", "d2", "d3"] as const;
+const FOOTBALL_WIDGET_DIVISIONS = ["fcs", "fbs", "d2", "d3"] as const;
+const BASKETBALL_WIDGET_DIVISIONS = ["d1", "d2", "d3"] as const;
 
-export type RankingsWidgetTeam = {
+type RankingsWidgetTeam = {
   _id: string;
   rank: number;
   shortName: string;

@@ -65,7 +65,7 @@ function tweetUrl(id: string) {
   return `https://x.com/i/status/${encodeURIComponent(id)}`;
 }
 
-export function TweetLinkFallback({ id }: { id: string }) {
+function TweetLinkFallback({ id }: { id: string }) {
   return (
     <p
       className="my-6 w-full max-w-[550px] rounded-xl border px-4 py-3 text-center text-sm"

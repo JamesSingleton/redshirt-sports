@@ -10,7 +10,7 @@ import {
   publishRun,
   withJob,
 } from "./lifecycle";
-import { loadMembers, resolveMembership, saveMembership } from "./membership";
+import { resolveMembership, saveMembership } from "./membership";
 import {
   type CalendarWeek,
   loadSeasonCalendar,
@@ -22,12 +22,7 @@ import {
 import { loadTeamLevels, relinkGames, syncWeek } from "./sync";
 import { latestPlayedWeek, weekIsFrozen, weekStatus } from "./week-status";
 
-export {
-  latestPlayedWeek,
-  type WeekStatus,
-  weekIsFrozen,
-  weekStatus,
-} from "./week-status";
+export { weekStatus } from "./week-status";
 
 export async function loadWeekGames(
   calendar: SeasonCalendar,

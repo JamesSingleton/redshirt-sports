@@ -22,7 +22,7 @@ const YOUTUBE_HOST = /(?:youtube\.com|youtu\.be|youtube-nocookie\.com)/i;
 const YOUTUBE_ID =
   /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/|youtube\.com\/shorts\/)([^&\n?#]+)/;
 
-export const SOCIAL_EMBED_PLATFORMS = [
+const SOCIAL_EMBED_PLATFORMS = [
   { title: "Instagram", hosts: ["instagram.com"] },
   { title: "TikTok", hosts: ["tiktok.com"] },
   { title: "Bluesky", hosts: ["bsky.app"] },
@@ -30,7 +30,7 @@ export const SOCIAL_EMBED_PLATFORMS = [
   { title: "Facebook", hosts: ["facebook.com", "fb.watch"] },
 ] as const;
 
-export function socialPlatformFor(url: string | undefined): string | null {
+function socialPlatformFor(url: string | undefined): string | null {
   if (!url) return null;
   try {
     const host = new URL(url).hostname.replace(/^www\./, "");

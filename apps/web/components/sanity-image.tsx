@@ -97,7 +97,7 @@ function warnMissingAlt(id: string, alt: string) {
   }
 }
 
-export function SanityImage({
+function SanityImage({
   image,
   quality = 75,
   priority = false,

@@ -1,6 +1,6 @@
 import { seasonTypeAndNumberToLegacyWeek, weekTitle } from "./week-mapping";
 
-export type RankingHistoryPointStatus = "ranked" | "rv" | "out";
+type RankingHistoryPointStatus = "ranked" | "rv" | "out";
 
 export type RankingHistoryPoint = {
   legacyWeek: number;
@@ -49,9 +49,9 @@ export type RankingHistorySchoolAppearance = {
 };
 
 /** Published Top 25 cutoff. Older publishes kept ordinal ranks > 25 for ORV. */
-export const TOP_25_RANK = 25;
+const TOP_25_RANK = 25;
 
-export function isTop25Rank(rank: number | null | undefined): rank is number {
+function isTop25Rank(rank: number | null | undefined): rank is number {
   return typeof rank === "number" && rank >= 1 && rank <= TOP_25_RANK;
 }
 

@@ -1,7 +1,6 @@
 import {
   and,
   asc,
-  count,
   desc,
   eq,
   getTableColumns,
@@ -409,67 +408,11 @@ export async function revokeVoterFromPoll({
     );
 }
 
-export async function listVoters() {
-  return db
-    .select()
-    .from(usersTable)
-    .where(eq(usersTable.isVoter, true))
-    .orderBy(asc(usersTable.lastName), asc(usersTable.firstName));
-}
-
-export async function countVoters() {
-  const [row] = await db
-    .select({ count: count() })
-    .from(usersTable)
-    .where(eq(usersTable.isVoter, true));
-  return row?.count ?? 0;
-}
-
 export async function listUsers() {
   return db
     .select()
     .from(usersTable)
     .orderBy(asc(usersTable.lastName), asc(usersTable.firstName));
-}
-
-export async function countUsers() {
-  const [row] = await db.select({ count: count() }).from(usersTable);
-  return row?.count ?? 0;
-}
-
-/**
- * Active credentialed voter counts keyed by poll id.
- * Former voters (isVoter=false) are excluded even if poll_voters.revoked_at is null.
- */
-export async function countActivePollVotersByPollIds(pollIds: string[]) {
-  const counts = new Map<string, number>();
-  if (pollIds.length === 0) return counts;
-
-  for (const pollId of pollIds) {
-    counts.set(pollId, 0);
-  }
-
-  const rows = await db
-    .select({
-      pollId: pollVotersTable.pollId,
-      count: count(),
-    })
-    .from(pollVotersTable)
-    .innerJoin(usersTable, eq(pollVotersTable.userId, usersTable.id))
-    .where(
-      and(
-        inArray(pollVotersTable.pollId, pollIds),
-        isNull(pollVotersTable.revokedAt),
-        eq(usersTable.isVoter, true),
-      ),
-    )
-    .groupBy(pollVotersTable.pollId);
-
-  for (const row of rows) {
-    counts.set(row.pollId, row.count);
-  }
-
-  return counts;
 }
 
 /**
@@ -488,37 +431,4 @@ export async function setUserIsVoter({
   if (!isVoter) {
     await revokeAssignmentsForNonVoters(userId);
   }
-}
-
-export async function getPollsForUser(userId: string) {
-  return db
-    .select({
-      pollId: pollsTable.id,
-      slug: pollsTable.slug,
-      name: pollsTable.name,
-      sportId: pollsTable.sportId,
-    })
-    .from(pollVotersTable)
-    .innerJoin(pollsTable, eq(pollVotersTable.pollId, pollsTable.id))
-    .innerJoin(usersTable, eq(pollVotersTable.userId, usersTable.id))
-    .where(
-      and(
-        eq(pollVotersTable.userId, userId),
-        isNull(pollVotersTable.revokedAt),
-        eq(pollsTable.isActive, true),
-        eq(usersTable.isVoter, true),
-      ),
-    );
-}
-
-/** Used by tests / ops to count stale assignments. */
-export async function countStalePollVoterAssignments() {
-  const [row] = await db
-    .select({ count: count() })
-    .from(pollVotersTable)
-    .innerJoin(usersTable, eq(pollVotersTable.userId, usersTable.id))
-    .where(
-      and(isNull(pollVotersTable.revokedAt), eq(usersTable.isVoter, false)),
-    );
-  return row?.count ?? 0;
 }

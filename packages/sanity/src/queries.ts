@@ -231,12 +231,6 @@ const postSportFragment = /* groq */ `
   }
 `;
 
-export const queryImageType = defineQuery(`
-  *[_type == "post" && defined(image)][0]{
-    ${postImageFragment}
-  }.image
-`);
-
 /**
  * A post's level of play. The Sanity type is `classification`; the key stays
  * `division` because that is what the site's routes and components call it.
@@ -699,19 +693,6 @@ export const queryNavbarData = defineQuery(/* groq */ `
   }
 `);
 
-export const queryHomePageData = defineQuery(/* groq */ `
-  *[_type == "post"] | order(publishedAt desc)[0...3]{
-    _id,
-    _type,
-    title,
-    excerpt,
-    "slug": slug.current,
-    ${postImageFragment},
-    publishedAt,
-    ${postAuthorFragment}
-  }
-`);
-
 const homeTopStoryIds = /* groq */ `coalesce(*[_type == "collection" && key == "home-top-stories"][0].articles[]._ref, [])`;
 
 /**
@@ -743,64 +724,6 @@ export const queryBreakingNews = defineQuery(/* groq */ `
     "article": select(
       defined(article->publishedAt) => article->{ title, "slug": slug.current }
     )
-  }
-`);
-
-export const queryLatestArticles = defineQuery(/* groq */ `
- *[_type == "post"] | order(publishedAt desc)[3..6]{
-    _id,
-    title,
-    excerpt,
-    "slug": slug.current,
-    publishedAt,
-    ${postImageFragment},
-    ${postAuthorFragment}
-  }
-`);
-
-export const queryLatestCollegeSportsArticles = defineQuery(/* groq */ `
-  *[
-    _type == "post" &&
-    (
-      classification._ref in *[_type == "classification" && name == $division]._id ||
-      sportSubgrouping._ref in *[_type == "sportSubgrouping" && name == $division]._id
-    ) &&
-    sport._ref in *[_type == "sport" && title match $sport]._id &&
-    !(_id in $articleIds)
-  ] | order(publishedAt desc)[0..4]{
-    _id,
-    title,
-    excerpt,
-    "slug": slug.current,
-    ${postImageFragment},
-    publishedAt,
-    "division": coalesce(classification, division)->{
-      "name": coalesce(shortName, name),
-      "slug": slug.current
-    },
-    conferences[]->{
-      name,
-      "slug": slug.current,
-      shortName
-    },
-    ${postAuthorFragment}
-  }
-`);
-
-/** Headlines for the Most read rail (full fields resolved after PostHog slug ranking). */
-export const queryPostsBySlugs = defineQuery(/* groq */ `
-  *[_type == "post" && slug.current in $slugs]{
-    _id,
-    title,
-    "slug": slug.current
-  }
-`);
-
-export const queryMostReadFallbackPosts = defineQuery(/* groq */ `
-  *[_type == "post"] | order(publishedAt desc)[0...5]{
-    _id,
-    title,
-    "slug": slug.current
   }
 `);
 
@@ -1011,9 +934,6 @@ export const queryCollegeNewsOldest = defineQuery(/* groq */ `
   }
 `);
 
-/** @deprecated Use queryCollegeNews */
-export const collegeNewsQuery = queryCollegeNews;
-
 export const conferenceInfoBySlugQuery = defineQuery(/* groq */ `
   *[_type == "conference" && slug.current == $slug][0]
 `);
@@ -1206,26 +1126,8 @@ export const subdivisionsQuery = defineQuery(/* groq */ `
   }
 `);
 
-export const schoolsByIdOrderedByPoints = groq`
-*[_type == "school" && _id in $ids[].id]{
-  _id,
-  "_points": $ids[id == ^._id][0].totalPoints,
-  name,
-  shortName,
-  abbreviation,
-  ${schoolImageFragment},
-} | order(_points desc)
 `;
 
-export const schoolWithVoteOrder = groq`
-*[_type == "school" && _id in $ids[].teamId]{
-  _id,
-  "_order": $ids[teamId == ^._id][0].rank,
-  name,
-  shortName,
-  abbreviation,
-  ${schoolImageFragment},
-} | order(_order)
 `;
 
 export const schoolsByIdsQuery = groq`
@@ -1375,48 +1277,6 @@ export const postsBySchoolQuery = defineQuery(/* groq */ `
       ${postAuthorFragment}
     },
     "totalPosts": count(*[${publishedPostsTaggingSchoolFilter}])
-  }
-`);
-
-export const postsBySchoolAndStoryTypeQuery = defineQuery(/* groq */ `
-  *[
-    ${publishedPostsTaggingSchoolFilter} &&
-    storyType == $storyType
-  ] | order(publishedAt desc)[0...6]{
-    _id,
-    title,
-    excerpt,
-    publishedAt,
-    "slug": slug.current,
-    ${postSportFragment},
-    ${postImageFragment},
-    ${postAuthorFragment}
-  }
-`);
-
-export const postsByStoryTypeQuery = defineQuery(/* groq */ `
-  {
-    "posts": *[
-      _type == "post" &&
-      defined(publishedAt) &&
-      storyType == $storyType &&
-      ($sport == "" || sport->slug.current == $sport)
-    ] | order(publishedAt desc)[$from...$to]{
-      _id,
-      title,
-      excerpt,
-      storyType,
-      publishedAt,
-      "slug": slug.current,
-      ${postImageFragment},
-      ${postAuthorFragment}
-    },
-    "totalPosts": count(*[
-      _type == "post" &&
-      defined(publishedAt) &&
-      storyType == $storyType &&
-      ($sport == "" || sport->slug.current == $sport)
-    ])
   }
 `);
 

@@ -43,7 +43,7 @@ export type MembershipResult = {
 };
 
 /** Every conference, plus today's affiliations in a sport (used only to break ties). */
-export async function loadConferenceMatching(sportId: string): Promise<{
+async function loadConferenceMatching(sportId: string): Promise<{
   match: ReturnType<typeof createConferenceMatcher>;
   sportConferenceIds: Set<string>;
   currentBySchool: Map<string, Set<string>>;

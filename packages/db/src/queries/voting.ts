@@ -214,53 +214,6 @@ export async function getPollWeekVoterChips({
   });
 }
 
-function pollWeekKey(pollId: string, weekId: string) {
-  return `${pollId}:${weekId}`;
-}
-
-/**
- * Ballot counts for many poll/week pairs in one query.
- * Returns a map keyed by `${pollId}:${weekId}`.
- */
-export async function countBallotsForPollWeeks(
-  pairs: Array<{ pollId: string; weekId: string }>,
-) {
-  const counts = new Map<string, number>();
-  if (pairs.length === 0) return counts;
-
-  for (const pair of pairs) {
-    counts.set(pollWeekKey(pair.pollId, pair.weekId), 0);
-  }
-
-  const pollIds = [...new Set(pairs.map((pair) => pair.pollId))];
-  const weekIds = [...new Set(pairs.map((pair) => pair.weekId))];
-  const wanted = new Set(counts.keys());
-
-  const rows = await db
-    .select({
-      pollId: ballotsTable.pollId,
-      weekId: ballotsTable.weekId,
-      count: count(),
-    })
-    .from(ballotsTable)
-    .where(
-      and(
-        inArray(ballotsTable.pollId, pollIds),
-        inArray(ballotsTable.weekId, weekIds),
-      ),
-    )
-    .groupBy(ballotsTable.pollId, ballotsTable.weekId);
-
-  for (const row of rows) {
-    const key = pollWeekKey(row.pollId, row.weekId);
-    if (wanted.has(key)) {
-      counts.set(key, row.count);
-    }
-  }
-
-  return counts;
-}
-
 function mapBallotEntryRows(
   rows: Array<{
     id: string;
@@ -360,33 +313,6 @@ export async function getVoterBallots({
   return mapBallotEntryRows(rows, { division, week, year, sportId });
 }
 
-export async function getBallotsByWeekYearDivisionAndSport({
-  year,
-  week,
-  division,
-  sportId,
-}: {
-  year: number;
-  week: number;
-  division: string;
-  sportId: string;
-}) {
-  const resolved = await resolvePollAndWeek({
-    sportId,
-    division,
-    year,
-    week,
-  });
-  if (!resolved) return [];
-
-  const rows = await selectBallotEntriesForPollWeek({
-    pollId: resolved.poll.id,
-    weekId: resolved.weekId,
-  });
-
-  return mapBallotEntryRows(rows, { division, week, year, sportId });
-}
-
 export async function getBallotVotesForPollWeek(
   {
     pollId,
@@ -419,28 +345,6 @@ export async function getBallotVotesForPollWeek(
     year,
     sportId,
   });
-}
-
-export async function getVotedWeeks(year: number) {
-  const rows = await db
-    .select({
-      weekNumber: weeksTable.number,
-      seasonType: seasonTypesTable.type,
-      year: seasonsTable.year,
-    })
-    .from(ballotsTable)
-    .innerJoin(weeksTable, eq(ballotsTable.weekId, weeksTable.id))
-    .innerJoin(
-      seasonTypesTable,
-      eq(weeksTable.seasonTypeId, seasonTypesTable.id),
-    )
-    .innerJoin(seasonsTable, eq(seasonTypesTable.seasonId, seasonsTable.id))
-    .where(eq(seasonsTable.year, year));
-
-  return rows.map((row) => ({
-    week: seasonTypeAndNumberToLegacyWeek(row.seasonType, row.weekNumber),
-    year: row.year,
-  }));
 }
 
 export async function getYearsThatHaveVotes({
@@ -533,7 +437,7 @@ export async function getVotesForWeekAndYearByVoter({
  * else its row id), and voter names come from one small query per page rather
  * than repeated on all 25 picks of every ballot.
  */
-export async function getVotesForPollWeekByVoter({
+async function getVotesForPollWeekByVoter({
   pollId,
   weekId,
 }: {

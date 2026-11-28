@@ -16,7 +16,7 @@ import { sport } from "./sport";
 import { sportSubgrouping } from "./sport-subgrouping";
 import { tag } from "./tag";
 
-export const singletons = [breakingNews, footer, navbar, settings];
+const singletons = [breakingNews, footer, navbar, settings];
 
 export const documents = [
   advertisement,

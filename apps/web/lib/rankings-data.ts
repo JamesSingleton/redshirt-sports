@@ -24,7 +24,6 @@ import {
   rankingsDivisionTag,
   rankingsDivisionWeeksTag,
   rankingsDivisionYearsTag,
-  rankingsInvalidationTags,
   rankingsSchoolTag,
   rankingsSportTag,
   rankingsWeekTag,
@@ -55,12 +54,7 @@ export const RANKINGS_CACHE_LIFE = {
 
 export {
   RANKINGS_CACHE_TAG,
-  RANKINGS_PUBLISHED_TAG,
   rankingsDivisionTag,
-  rankingsDivisionWeeksTag,
-  rankingsDivisionYearsTag,
-  rankingsInvalidationTags,
-  rankingsSchoolTag,
   rankingsSportTag,
   rankingsWeekTag,
 };

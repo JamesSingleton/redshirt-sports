@@ -11,7 +11,7 @@ export function isAdministrator(
  * Studio account, or, until they link it, an active author with exactly
  * their name. Archived authors never match.
  */
-export const AUTHOR_FOR_USER_QUERY = `*[
+const AUTHOR_FOR_USER_QUERY = `*[
   _type == "author" &&
   !(_id in path("drafts.**")) &&
   archived != true &&

@@ -33,11 +33,6 @@ export function normalCdf(x: number): number {
   return 0.5 * erfc(-x / Math.SQRT2);
 }
 
-/** Standard normal density. */
-export function normalPdf(x: number): number {
-  return Math.exp(-0.5 * x * x) / Math.sqrt(2 * Math.PI);
-}
-
 /**
  * The margin a game contributes to the rating fit, from the home side.
  * Overtime games count as at most ±overtimeMargin: the extra period is close to a coin flip.

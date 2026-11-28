@@ -104,7 +104,7 @@ function recruitmentsForPlayerSports(
     .orderBy(desc(recruitmentsTable.enteredAt), desc(recruitmentsTable.id));
 }
 
-export type PortalRecruitmentSummary = Awaited<
+type PortalRecruitmentSummary = Awaited<
   ReturnType<typeof recruitmentsForPlayerSports>
 >[number];
 
@@ -319,10 +319,6 @@ export async function getPortalPlayer(playerId: number) {
     })),
   };
 }
-
-export type PortalPlayerDetail = NonNullable<
-  Awaited<ReturnType<typeof getPortalPlayer>>
->;
 
 export type PortalEntryInput = Omit<
   OpenRecruitmentInput,

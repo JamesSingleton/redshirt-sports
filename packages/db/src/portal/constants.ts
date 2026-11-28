@@ -95,7 +95,6 @@ export const PLAYER_SUBMITTER_ROLES = [
   "agent",
   "other",
 ] as const;
-export type PlayerSubmitterRole = (typeof PLAYER_SUBMITTER_ROLES)[number];
 
 /** Class at the time a player enters the portal. The code doubles as the abbreviation. */
 export const PLAYER_CLASSES = [

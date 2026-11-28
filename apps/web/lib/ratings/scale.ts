@@ -46,5 +46,3 @@ export function scaleGuide(rows: ScaleRow[]) {
     },
   };
 }
-
-export type ScaleGuide = ReturnType<typeof scaleGuide>;

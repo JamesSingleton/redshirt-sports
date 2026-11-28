@@ -1,4 +1,4 @@
-export interface ESPNApiRef {
+interface ESPNApiRef {
   $ref: string;
 }
 
@@ -15,7 +15,7 @@ export interface ESPNWeekResponse extends Week {
   rankings: ESPNApiRef;
 }
 
-export type Week = {
+type Week = {
   number: number;
   startDate: string;
   endDate: string;

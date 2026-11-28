@@ -9,7 +9,7 @@ import { createSlug, isUnique } from "@/utils/slug";
 import { documentSlugField } from "../common";
 import { socialLinks } from "../definitions/social-links";
 
-export const AUTHOR_ROLES = [
+const AUTHOR_ROLES = [
   "Founder",
   "Editor",
   "Senior Writer",

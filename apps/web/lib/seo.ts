@@ -8,7 +8,7 @@ import { getSiteFeed, type RssFeedLink } from "./rss-feed-links";
 export const SITE_BRAND = "Redshirt Sports";
 export const DEFAULT_META_TITLE =
   "College Sports News & Analysis at All Levels";
-export const DEFAULT_META_DESCRIPTION =
+const DEFAULT_META_DESCRIPTION =
   "Redshirt Sports covers college football and basketball at every level, from FBS to Division III, with our own Top 25, previews, recaps and projections.";
 export const OG_LOCALE = "en_US";
 export const OG_COUNTRY_NAME = "United States";

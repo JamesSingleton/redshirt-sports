@@ -6,7 +6,7 @@ import { ContactForm } from "@/components/contact/contact-form";
 import { SiteSocialButtons } from "@/components/contact/site-social-buttons";
 import { rankingsMethodologyHref } from "@/lib/rankings-nav";
 
-export type ContactOption = {
+type ContactOption = {
   title: string;
   description: string;
   subject: string;

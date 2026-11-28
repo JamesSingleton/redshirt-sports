@@ -3,7 +3,7 @@
  * entry is a warning, never an error, because a quote or a proper name can
  * legitimately break it. Add a term by adding a row.
  */
-export type StyleTerm = {
+type StyleTerm = {
   id: string;
   /** Must be a global regex; matched against plain text. */
   pattern: RegExp;
@@ -11,7 +11,7 @@ export type StyleTerm = {
   advice: string;
 };
 
-export const STYLE_TERMS: StyleTerm[] = [
+const STYLE_TERMS: StyleTerm[] = [
   {
     id: "division-numerals",
     pattern: /\bDivision\s+[123]\b/g,

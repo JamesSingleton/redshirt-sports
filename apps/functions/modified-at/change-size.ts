@@ -1,8 +1,8 @@
 /** Fewer changed words than this is a typo fix, not an update. */
-export const MIN_CHANGED_WORDS = 10;
+const MIN_CHANGED_WORDS = 10;
 
 /** Edits this soon after publishing are part of getting the story out. */
-export const GRACE_PERIOD_MS = 60 * 60 * 1000;
+const GRACE_PERIOD_MS = 60 * 60 * 1000;
 
 function wordCounts(text: string): Map<string, number> {
   const counts = new Map<string, number>();

@@ -5,7 +5,7 @@ import {
 
 import { keys } from "./keys";
 
-export const sentryConfig: SentryBuildOptions = {
+const sentryConfig: SentryBuildOptions = {
   org: keys().SENTRY_ORG,
   project: keys().SENTRY_PROJECT,
   authToken: keys().SENTRY_AUTH_TOKEN,

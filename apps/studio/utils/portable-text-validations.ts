@@ -6,7 +6,7 @@ import {
   type PortableTextSpan,
 } from "sanity";
 
-export interface ForbiddenLocationPTE {
+interface ForbiddenLocationPTE {
   matchText?: string;
   message: string;
   offset: number;

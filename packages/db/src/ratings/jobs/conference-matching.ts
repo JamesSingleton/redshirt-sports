@@ -24,7 +24,7 @@ export type ConferenceAlias = {
   toYear?: number;
 };
 
-export const CONFERENCE_ALIASES: readonly ConferenceAlias[] = [
+const CONFERENCE_ALIASES: readonly ConferenceAlias[] = [
   // ESPN short names.
   { label: "Southern", conference: "Southern Conference" },
   { label: "Ivy", conference: "Ivy League" },

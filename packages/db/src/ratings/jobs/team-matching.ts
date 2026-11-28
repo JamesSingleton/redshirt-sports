@@ -25,7 +25,7 @@ const EXPANSIONS: Array<[RegExp, string]> = [
 
 const tokenCache = new Map<string, string[]>();
 
-export function nameTokens(value: string): string[] {
+function nameTokens(value: string): string[] {
   const cached = tokenCache.get(value);
   if (cached) return cached;
   // Bulk matching scores every school against every provider team; names repeat.

@@ -10,7 +10,6 @@ import {
   sportsTable,
   weeksTable,
 } from "../schema";
-import type { FinalRankingWithSchool } from "../types/rankings";
 import {
   buildSchoolRankingHistory,
   type SchoolRankingHistory,
@@ -66,62 +65,6 @@ type FinalRankings = {
     isTie: boolean;
   }[];
 };
-
-export async function getAllWeeklyRankings() {
-  return db.select().from(pollRankingsTable);
-}
-
-export async function getFinalRankingsForWeekAndYearFromDb({
-  year,
-  week,
-  division,
-  sport,
-}: {
-  year: number;
-  week: number;
-  division: string;
-  sport: SportParam;
-}): Promise<FinalRankingWithSchool[]> {
-  const sportId = await getSportIdBySlug(sport);
-  if (!sportId) throw new Error(`Unable to find sport by slug. Slug: ${sport}`);
-
-  const poll = await getPollBySportAndSlug({ sportId, slug: division });
-  if (!poll) throw new Error(`Poll not found: ${sport}/${division}`);
-
-  const weekId = await resolveWeekIdForLegacyWeek({
-    sportId,
-    year,
-    legacyWeek: week,
-  });
-  if (!weekId) throw new Error("Unable to find season or week for rankings");
-
-  const rankings = await db
-    .select({
-      ranking: pollRankingsTable,
-      school: schoolsTable,
-    })
-    .from(pollRankingsTable)
-    .innerJoin(schoolsTable, eq(pollRankingsTable.schoolId, schoolsTable.id))
-    .where(
-      and(
-        eq(pollRankingsTable.pollId, poll.id),
-        eq(pollRankingsTable.weekId, weekId),
-      ),
-    )
-    .orderBy(asc(pollRankingsTable.rank), asc(pollRankingsTable.points));
-
-  return rankings.map((row) => ({
-    ...row.ranking,
-    school: row.school,
-    ranking: row.ranking.rank,
-    schoolId: row.ranking.schoolId,
-    weekId: row.ranking.weekId,
-    divisionSportId: poll.divisionSportId,
-    firstPlaceVotes: row.ranking.firstPlaceVotes,
-    isTie: row.ranking.isTie,
-    points: row.ranking.points,
-  })) as unknown as FinalRankingWithSchool[];
-}
 
 export async function getFinalRankingsForWeekAndYear({
   year,

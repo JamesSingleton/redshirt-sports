@@ -32,7 +32,7 @@ import { notFound } from "next/navigation";
  * Admin saves expire these tags immediately. The long lifetime is only the
  * backup for a missed revalidation.
  */
-export const BRACKETS_CACHE_LIFE = {
+const BRACKETS_CACHE_LIFE = {
   stale: 300,
   revalidate: 604800,
   expire: 2592000,

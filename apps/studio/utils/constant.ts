@@ -2,8 +2,6 @@ import { ComposeIcon } from "@sanity/icons/Compose";
 import { SearchIcon } from "@sanity/icons/Search";
 import type { FieldGroupDefinition } from "sanity";
 
-export { STORY_TYPES, type StoryType } from "@/house-rules/post";
-
 export const GROUP = {
   MAIN_CONTENT: "main-content",
   SEO: "seo",

@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { BALLOT_SIZE, VALID_DIVISIONS } from "@/lib/vote-ballot";
 
-export const pollDivisionSchema = z.enum(VALID_DIVISIONS);
+const pollDivisionSchema = z.enum(VALID_DIVISIONS);
 
 type RankKey = `rank_${number}`;
 
@@ -55,7 +55,7 @@ function refineNoDuplicateTeams(
  * Shared Top 25 ballot body: all 25 ranks required and unique.
  * Used by the vote API and the client form.
  */
-export const top25BallotSchema = z
+const top25BallotSchema = z
   .object({
     division: pollDivisionSchema.optional(),
     sport: z.string().optional(),
@@ -66,7 +66,3 @@ export const top25BallotSchema = z
   });
 
 export const voteRequestSchema = top25BallotSchema;
-export const top25FormSchema = top25BallotSchema;
-
-export type VoteRequest = z.infer<typeof voteRequestSchema>;
-export type Top25FormValues = z.infer<typeof top25FormSchema>;

@@ -12,10 +12,8 @@ import { dedupeKey } from "./dedupe";
 import { loadExternalIdMap } from "./membership";
 import type { CalendarWeek, Pool, SeasonCalendar } from "./store";
 
-export { dedupeKey } from "./dedupe";
-
 /** The calendar week a game belongs to: the provider's week when given, else its kickoff date. */
-export function weekForGame(
+function weekForGame(
   calendar: SeasonCalendar,
   game: ScoreGame,
 ): CalendarWeek | null {

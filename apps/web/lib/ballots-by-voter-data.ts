@@ -26,7 +26,7 @@ export type BallotPickRow = {
   isOutlier: boolean;
 };
 
-export type OmittedConsensusTeam = {
+type OmittedConsensusTeam = {
   teamId: string;
   shortName: string;
   consensusRank: number;

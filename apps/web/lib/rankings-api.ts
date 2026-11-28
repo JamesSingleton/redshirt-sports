@@ -22,7 +22,7 @@ import {
 
 const TOP_25_MAX_RANK = 25;
 
-export type PublicSchool = {
+type PublicSchool = {
   id: string;
   name: string;
   shortName: string;
@@ -30,7 +30,7 @@ export type PublicSchool = {
   slug: string | null;
 };
 
-export type PublicRankingEntry = {
+type PublicRankingEntry = {
   rank: number | null;
   isTie: boolean;
   points: number;

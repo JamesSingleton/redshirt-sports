@@ -17,7 +17,6 @@ import type { HomePost } from "@/components/home/home-page-content";
 import { JsonLdScript } from "@/components/json-ld";
 import { NewsArchiveHeader } from "@/components/news/news-archive-header";
 import { NewsArchiveRiver } from "@/components/news/news-archive-river";
-import { NewsArchiveSidebar } from "@/components/news/news-archive-sidebar";
 import PaginationControls from "@/components/pagination-controls";
 import { perPage } from "@/lib/constants";
 import type { DivisionDisplayMeta } from "@/lib/division-display-meta";
@@ -112,8 +111,6 @@ export async function cachedRenderNewsArchivePage(
 
   const sportSlug = scope.type === "college" ? null : scope.sport;
   const needsSportMeta = scope.type !== "college";
-  const needsDivisionMeta =
-    scope.type === "division" || scope.type === "conference";
   const divisionSlugForDisplay =
     scope.type === "division" || scope.type === "conference"
       ? scope.division

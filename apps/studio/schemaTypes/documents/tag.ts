@@ -4,7 +4,7 @@ import { defineField, defineType } from "sanity";
 import { createSlug, isUniqueWithinType } from "@/utils/slug";
 import { uniqueName } from "@/utils/unique-name";
 
-export const TAG_KINDS = [
+const TAG_KINDS = [
   {
     title:
       "Beat: an ongoing area of coverage (Recruiting, Transfer Portal, NIL)",

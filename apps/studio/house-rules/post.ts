@@ -11,11 +11,9 @@ import {
 
 import {
   type BodyStats,
-  blockText,
   bodyFindings,
   bodyLinkTargetFindings,
   bodyStats,
-  countWords,
 } from "./body";
 import { LIMITS } from "./limits";
 import {
@@ -204,7 +202,7 @@ export function coverageFindings(post: PostLike): Finding[] {
 }
 
 /** Games and players are stored as provider ids; see external-refs. */
-export function externalRefFindings(post: PostLike): Finding[] {
+function externalRefFindings(post: PostLike): Finding[] {
   const findings: Finding[] = [];
   if (post.game && !parseExternalRef(post.game)) {
     findings.push(
@@ -367,7 +365,7 @@ export function correctionFindings(
   return findings;
 }
 
-export function imageFindings(image: PostLike["image"]): Finding[] {
+function imageFindings(image: PostLike["image"]): Finding[] {
   if (!image?.asset?._ref) {
     return [
       error("image.required", "Add a lead image. Articles don't run without."),
@@ -479,15 +477,4 @@ export function checkStory(post: PostLike): StoryCheck {
     errors: all.filter((finding) => finding.level === "error").length,
     warnings: all.filter((finding) => finding.level === "warning").length,
   };
-}
-
-/** Plain text of the first paragraph, for previews. */
-export function ledeText(body: BodyBlock[] | undefined): string {
-  for (const block of body ?? []) {
-    if (isTextBlock(block) && !block.listItem && block.style === "normal") {
-      const text = blockText(block).trim();
-      if (countWords(text) > 0) return text;
-    }
-  }
-  return "";
 }
