@@ -14,8 +14,8 @@
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.8",
-    "@ui-sdk/core": "0.1.0-beta.16",
-    "@ui-sdk/react": "0.1.0-beta.16",
+    "@ui-sdk/core": "0.1.0-beta.19",
+    "@ui-sdk/react": "0.1.0-beta.19",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cn": "^0.5.2",
