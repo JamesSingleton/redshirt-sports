@@ -8,13 +8,13 @@ import { engineConfigSchema } from "./engine/config";
  * - division_conferences: members of conferences mapped to the pool's Redshirt division
  *   (mid-major basketball), via school_conference_affiliations.
  */
-export const poolMembershipSchema = z.discriminatedUnion("type", [
+const poolMembershipSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("espn_group"), groupId: z.string() }),
   z.object({ type: z.literal("division_conferences") }),
 ]);
 
 /** Where games come from. */
-export const poolSourceSchema = z.object({
+const poolSourceSchema = z.object({
   /** ESPN path segment, e.g. "football/college-football". */
   espnLeague: z.string(),
   /** ESPN scoreboard `groups` filter; covers every game involving a pool team. */
@@ -49,8 +49,6 @@ export const poolScheduleSchema = z.object({
   windows: z.array(windowSchema),
 });
 
-export type PoolMembership = z.infer<typeof poolMembershipSchema>;
-export type PoolSource = z.infer<typeof poolSourceSchema>;
 export type PoolSchedule = z.infer<typeof poolScheduleSchema>;
 
 export const poolDefinitionSchema = z.object({

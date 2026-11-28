@@ -1,5 +1,4 @@
 import type {
-  PostsByStoryTypeQueryResult,
   QueryArticlesBySportDivisionAndConferenceResult,
   QueryCollegeNewsResult,
   QuerySportsAndDivisionNewsResult,
@@ -11,5 +10,4 @@ export type ArticleFeedItem =
   | QuerySportsNewsResult["posts"][number]
   | QuerySportsAndDivisionNewsResult["posts"][number]
   | QueryArticlesBySportDivisionAndConferenceResult["posts"][number]
-  | QueryCollegeNewsResult["posts"][number]
-  | PostsByStoryTypeQueryResult["posts"][number];
+  | QueryCollegeNewsResult["posts"][number];

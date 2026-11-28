@@ -65,7 +65,7 @@ function TextBar({ children }: { children: string }) {
  * it is exactly as tall as the card and the sidebar below doesn't move when
  * the card streams in.
  */
-export function RankingsWidgetSkeleton() {
+function RankingsWidgetSkeleton() {
   return (
     <Card
       data-testid="rankings-widget-skeleton"

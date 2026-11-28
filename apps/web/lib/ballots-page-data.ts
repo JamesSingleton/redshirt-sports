@@ -18,20 +18,20 @@ import {
 } from "@/lib/rankings-data";
 import { voterBallotSlug } from "@/lib/voter-ballot-slug";
 
-export type BallotsMatrixVoter = {
+type BallotsMatrixVoter = {
   userId: string;
   slug: string;
   label: string;
   shortLabel: string;
 };
 
-export type BallotsMatrixCell = {
+type BallotsMatrixCell = {
   rank: number | null;
   isOutlier: boolean;
   isLeftOff: boolean;
 };
 
-export type BallotsMatrixRow = {
+type BallotsMatrixRow = {
   teamId: string;
   name: string;
   shortName: string;

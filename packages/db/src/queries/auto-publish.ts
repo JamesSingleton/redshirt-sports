@@ -17,8 +17,8 @@ import { publishPollRankingsForWeek } from "./publish-rankings";
 import { getVotingSeasonInfoBySportIds } from "./seasons";
 import type { SportParam } from "./sports";
 
-export const AUTO_PUBLISH_TIME_ZONE = "America/Chicago";
-export const AUTO_PUBLISH_HOUR = 9;
+const AUTO_PUBLISH_TIME_ZONE = "America/Chicago";
+const AUTO_PUBLISH_HOUR = 9;
 
 /**
  * True from 9 AM Central on a Monday. Vercel Cron runs in UTC, so the route

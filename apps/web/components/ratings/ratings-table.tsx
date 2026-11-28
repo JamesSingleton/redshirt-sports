@@ -50,7 +50,7 @@ function ScaleItem({
 }
 
 /** Reference points from this week, so "+22.8" or "47.8" has something to compare to. */
-export function RatingsScale({
+function RatingsScale({
   rows,
   poolName,
   benchmark,
@@ -105,7 +105,7 @@ export function RatingsScale({
 }
 
 /** What each column means, above the table so no number is unexplained. */
-export function RatingsLegend({ poolName }: { poolName: string }) {
+function RatingsLegend({ poolName }: { poolName: string }) {
   return (
     <details className="mb-3 rounded-xl border p-3 text-sm">
       <summary className="cursor-pointer font-medium">

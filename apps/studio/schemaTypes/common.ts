@@ -13,11 +13,6 @@ import {
   getDocumentTypeConfig,
 } from "@/utils/slug-validation";
 
-export const richTextField = defineField({
-  name: "richText",
-  type: "richText",
-});
-
 export const documentSlugField = (
   documentType: string,
   options: {

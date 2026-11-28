@@ -11,7 +11,7 @@ export type VoteWithExtraData = {
   _order: number;
 };
 
-export type VoterData = {
+type VoterData = {
   id: string;
   firstName: string;
   lastName: string;
@@ -20,9 +20,9 @@ export type VoterData = {
 };
 
 /** One pick on a voter's ballot: the ballots pages need only the team and rank. */
-export type BallotPick = Pick<Ballot, "userId" | "rank" | "teamId">;
+type BallotPick = Pick<Ballot, "userId" | "rank" | "teamId">;
 
-export type BallotAndVoterData = {
+type BallotAndVoterData = {
   votes: BallotPick[];
   userData: VoterData | undefined;
 };
@@ -37,19 +37,6 @@ export type VoterBreakdown = {
   organizationRole: string;
   ballot: VoteWithExtraData[];
   matchPercent: number;
-};
-
-export type Vote = {
-  _id: string;
-  image?: SanityImageAsset;
-  teamName?: string;
-};
-
-export type Voter = {
-  name: string;
-  organization: string;
-  organizationRole?: string;
-  ballot: Vote[]; // expected length 25
 };
 
 export type VoterBallotWithSchool = {

@@ -85,7 +85,7 @@ import {
 } from "@/components/portal/wire-format";
 import type { WireScopeProps } from "@/components/portal/wire-scope";
 
-export const PAGE_SIZE = 25;
+const PAGE_SIZE = 25;
 const ANY = "__any";
 
 /**

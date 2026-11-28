@@ -148,9 +148,9 @@ export async function createPlayer(
 }
 
 /** Trigram similarity a stored look-alike needs (pg_trgm's own default is 0.3). */
-export const DUPLICATE_PAIR_SIMILARITY = 0.4;
+const DUPLICATE_PAIR_SIMILARITY = 0.4;
 /** Closest names kept per player. */
-export const DUPLICATE_PAIRS_PER_PLAYER = 10;
+const DUPLICATE_PAIRS_PER_PLAYER = 10;
 
 /**
  * Replace a player's stored look-alikes with their closest names now on file.

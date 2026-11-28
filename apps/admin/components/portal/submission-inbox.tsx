@@ -16,7 +16,7 @@ import { reviewSubmission, type SubmissionInbox } from "@/actions/portal";
 
 type Submission = SubmissionInbox["submissions"][number];
 
-export const SUBMISSION_STATUS_LABELS: Record<
+const SUBMISSION_STATUS_LABELS: Record<
   (typeof PLAYER_SUBMISSION_STATUSES)[number],
   string
 > = {

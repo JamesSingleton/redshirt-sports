@@ -39,12 +39,12 @@ import {
 } from "./players";
 
 /** A school we have a row for, or the name of one we don't (NAIA, JUCO). */
-export interface SchoolRef {
+interface SchoolRef {
   schoolId?: string | null;
   schoolName?: string | null;
 }
 
-export interface EventSource {
+interface EventSource {
   sourceType?: EventSourceType | null;
   sourceUrl?: string | null;
   sourceNote?: string | null;

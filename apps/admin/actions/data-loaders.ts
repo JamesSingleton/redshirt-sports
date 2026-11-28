@@ -116,7 +116,7 @@ export async function fetchAndLoadAllSeasons() {
   });
 }
 
-export async function fetchAndLoadSeasons(
+async function fetchAndLoadSeasons(
   sport: SportParam,
   startingSeason = new Date().getFullYear() - 3,
 ) {

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const marginTransformSchema = z.discriminatedUnion("type", [
+const marginTransformSchema = z.discriminatedUnion("type", [
   /** Count margins up to `cap` points. Ratings stay in real points. */
   z.object({ type: z.literal("cap"), cap: z.number().positive() }),
   /** Diminishing returns: c·ln(1 + |m|/c). Ratings are on a compressed scale. */

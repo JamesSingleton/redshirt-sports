@@ -69,8 +69,7 @@ export function SchoolTile({
   );
 }
 
-export const GRAD_TRANSFER_TIP =
-  "Grad transfer: earned a degree before transferring";
+const GRAD_TRANSFER_TIP = "Grad transfer: earned a degree before transferring";
 
 /** After a grad transfer's name: the cap, explained on hover and focus. */
 export function GradCap({

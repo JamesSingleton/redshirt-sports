@@ -22,7 +22,7 @@ function sportTitle(slug: string) {
   }
 }
 
-export type DashboardPanel = {
+type DashboardPanel = {
   id: string;
   name: string;
   slug: string;

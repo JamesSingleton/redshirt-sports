@@ -1,35 +1,6 @@
 import type { SlugifierFn } from "sanity";
-import {
-  defineField,
-  type FieldDefinition,
-  getDraftId,
-  getPublishedId,
-  type SlugValidationContext,
-} from "sanity";
+import { getDraftId, getPublishedId, type SlugValidationContext } from "sanity";
 import slugify from "slugify";
-
-import type { PathnameParams } from "./types";
-
-export function defineSlug(
-  schema: PathnameParams = { name: "slug" },
-): FieldDefinition<"slug"> {
-  const slugOptions = schema?.options;
-
-  return defineField({
-    ...schema,
-    name: schema.name ?? "slug",
-    title: schema?.title ?? "URL",
-    type: "slug",
-    components: {
-      ...schema.components,
-      // field: schema.components?.field ?? PathnameFieldComponent,
-    },
-    options: {
-      ...(slugOptions ?? {}),
-      isUnique: slugOptions?.isUnique ?? isUnique,
-    },
-  });
-}
 
 export async function isUnique(
   slug: string,

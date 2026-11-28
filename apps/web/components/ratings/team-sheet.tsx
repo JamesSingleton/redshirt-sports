@@ -32,7 +32,7 @@ function Metric({
 }
 
 /** Short name and plain meaning for each tier; p is the chance a #25-level team loses. */
-export const TIERS = [
+const TIERS = [
   {
     name: "#25-level or better",
     meaning: "Would be favored over a #25-level team",

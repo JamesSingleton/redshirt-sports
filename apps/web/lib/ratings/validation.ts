@@ -1,6 +1,6 @@
 import footballFcs from "@/content/ratings-validation/football-fcs.json";
 
-export type ValidationMetrics = {
+type ValidationMetrics = {
   games: number;
   marginMae: number;
   marginRmse: number;

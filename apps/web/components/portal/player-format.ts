@@ -27,7 +27,7 @@ import { sportNavLabel } from "@/lib/sport-nav";
 
 export type PlayerSport = PublishedPlayerDoc["sports"][number];
 export type PlayerEvent = PublishedRecruitment["events"][number];
-export type PlayerEnrollment = PlayerSport["enrollments"][number];
+type PlayerEnrollment = PlayerSport["enrollments"][number];
 
 /** Sports with the most recent portal activity first; sports without any keep their order. */
 export function sportsByActivity(doc: PublishedPlayerDoc): PlayerSport[] {
@@ -255,7 +255,7 @@ export function positionPlural(sportSlug: string, code: string) {
   return POSITION_PLURALS[label] ?? `${label.toLowerCase()}s`;
 }
 
-export type MoveTarget =
+type MoveTarget =
   | { kind: "school"; view: WireSchoolView | null }
   | { kind: "undecided" }
   | { kind: "returning"; name: string };
@@ -327,7 +327,7 @@ export type JourneyEventKind =
   | "enroll"
   | "withdraw";
 
-export interface JourneyEvent {
+interface JourneyEvent {
   id: number;
   kind: JourneyEventKind;
   label: string;
@@ -634,7 +634,7 @@ export function profileInterest(
 
 // ---------- Sidebar ----------
 
-export interface MiniPlayer {
+interface MiniPlayer {
   id: number;
   path: string;
   name: string;

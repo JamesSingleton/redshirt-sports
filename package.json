@@ -27,6 +27,7 @@
     "@biomejs/biome": "^2.6.9",
     "@redshirt-sports/typescript-config": "workspace:*",
     "@sanity/blueprints": "^0.35.0",
+    "knip": "^6.49.0",
     "turbo": "^2.11.13",
     "typescript": "catalog:"
   }

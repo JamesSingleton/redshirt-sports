@@ -196,7 +196,7 @@ ESPN and other external API clients are defined in `packages/clients/` with:
 - All Sanity queries should use GROQ queries defined in `packages/sanity/src/queries.ts`
 - Never follow a reference (`->`) inside a query filter: it runs once per candidate document and grows with every article published. Compare `_ref` against ids from a subquery that doesn't depend on the document (see `sportIdBySlug` in `queries.ts`). `->` in projections is fine
 - Use the typed Sanity client from `packages/sanity/src/client.ts`
-- Types are auto-generated - run `pnpm type` in `apps/studio` after schema changes
+- Types are auto-generated. Run `pnpm type` in `apps/studio` after any schema change and after adding, changing, or deleting a query in `packages/sanity/src/queries.ts`, then run `pnpm biome format --write packages/sanity/src/types.ts` from the repo root (typegen output fails lint until formatted) and commit the regenerated file with the change. Deleting a query also deletes its `…Result` type, so fix or remove any code that imports it
 
 ### Shared Components
 

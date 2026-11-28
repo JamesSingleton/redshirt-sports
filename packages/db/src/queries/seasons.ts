@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { desc, eq, inArray } from "drizzle-orm";
 
 import { primaryDb as db } from "../client";
 import {
@@ -13,65 +13,6 @@ import {
   LEGACY_PRESEASON_WEEK,
   legacyWeekToSeasonTypeAndNumber,
 } from "../utils/week-mapping";
-
-export async function getWeekBySport(
-  sportId: string,
-  year: number,
-  week: number,
-  seasonType = SEASON_TYPE_CODES.REGULAR_SEASON,
-) {
-  const [season] = await db
-    .select()
-    .from(seasonsTable)
-    .where(and(eq(seasonsTable.sportId, sportId), eq(seasonsTable.year, year)))
-    .limit(1);
-  if (!season) return undefined;
-
-  const [matchedType] = await db
-    .select()
-    .from(seasonTypesTable)
-    .where(
-      and(
-        eq(seasonTypesTable.seasonId, season.id),
-        eq(seasonTypesTable.type, seasonType),
-      ),
-    )
-    .limit(1);
-  if (!matchedType) {
-    return { ...season, seasonTypes: [] };
-  }
-
-  const weeks = await db
-    .select()
-    .from(weeksTable)
-    .where(
-      and(
-        eq(weeksTable.seasonTypeId, matchedType.id),
-        eq(weeksTable.number, week),
-      ),
-    );
-
-  return {
-    ...season,
-    seasonTypes: [{ ...matchedType, weeks }],
-  };
-}
-
-export async function getCurrentSeasonStartAndEnd({
-  sportId,
-  year,
-}: {
-  sportId: string;
-  year: number;
-}) {
-  const [season] = await db
-    .select()
-    .from(seasonsTable)
-    .where(and(eq(seasonsTable.year, year), eq(seasonsTable.sportId, sportId)))
-    .limit(1);
-
-  return season;
-}
 
 export type VotingSeasonInfo = {
   sportId: string;

@@ -30,10 +30,6 @@ export function listPlayerExternalIds(playerId: number) {
     .orderBy(asc(playerExternalIdsTable.provider));
 }
 
-export type PlayerExternalId = Awaited<
-  ReturnType<typeof listPlayerExternalIds>
->[number];
-
 /**
  * What an ESPN profile points at here: our school for ESPN's team id, and the
  * player who already has this ESPN id (the same person, entered before).

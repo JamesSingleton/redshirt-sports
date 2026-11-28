@@ -1,4 +1,4 @@
-export const GAME_STATUSES = [
+const GAME_STATUSES = [
   "scheduled",
   "in_progress",
   "final",

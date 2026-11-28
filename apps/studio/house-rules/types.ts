@@ -53,7 +53,7 @@ export type TextBlock = {
   markDefs?: MarkDef[];
 };
 
-export type ObjectBlock = {
+type ObjectBlock = {
   _type: string;
   _key: string;
   [key: string]: unknown;

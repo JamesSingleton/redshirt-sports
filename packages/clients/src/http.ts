@@ -11,7 +11,7 @@ export type FetchJsonOptions = {
   sleep?: (ms: number) => Promise<void>;
 };
 
-export class HttpError extends Error {
+class HttpError extends Error {
   constructor(
     message: string,
     readonly status: number,

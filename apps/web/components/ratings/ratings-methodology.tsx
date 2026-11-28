@@ -53,7 +53,7 @@ const SECTIONS = [
   ["parameters", "Each pool's numbers"],
 ] as const;
 
-export function parameterRows(config: EngineConfig): Array<[string, string]> {
+function parameterRows(config: EngineConfig): Array<[string, string]> {
   const cap =
     config.marginTransform.type === "cap"
       ? `${config.marginTransform.cap} points`

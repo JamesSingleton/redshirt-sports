@@ -7,7 +7,7 @@ import { defineArrayMember, defineField, defineType } from "sanity";
  * a deploy. Articles are weak references: pulling an article from the site
  * must never be blocked by it sitting in a collection.
  */
-export const COLLECTION_KEYS = [
+const COLLECTION_KEYS = [
   {
     title:
       "Homepage top stories: shown first on the homepage, before the latest news",

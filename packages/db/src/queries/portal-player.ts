@@ -182,7 +182,3 @@ export async function searchPublishedPlayers(term: string, limit = 10) {
     .orderBy(desc(similarity), publishedPlayersTable.playerId)
     .limit(limit);
 }
-
-export type PublishedPlayerMatch = Awaited<
-  ReturnType<typeof searchPublishedPlayers>
->[number];

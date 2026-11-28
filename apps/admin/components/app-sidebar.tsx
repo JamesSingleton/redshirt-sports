@@ -35,7 +35,7 @@ import type { Area } from "@/lib/access";
  * Every page in the nav and the area it belongs to. Items outside the
  * signed-in user's areas are left out; the pages 404 for them anyway.
  */
-export const NAV_ITEMS: {
+const NAV_ITEMS: {
   title: string;
   url: string;
   icon: Icon;

@@ -36,7 +36,7 @@ const gameSchema = z.looseObject({
 
 const boardSchema = z.looseObject({ games: z.array(z.unknown()).default([]) });
 
-export function ncaaScoreboardUrl(input: {
+function ncaaScoreboardUrl(input: {
   ncaaPath: string;
   seasonYear: number;
   week: number;

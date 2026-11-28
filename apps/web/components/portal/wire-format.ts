@@ -260,7 +260,7 @@ export const WIRE_SORTS = [
   { value: "name", label: "Name" },
 ] as const;
 
-export type WireSort = (typeof WIRE_SORTS)[number]["value"];
+type WireSort = (typeof WIRE_SORTS)[number]["value"];
 
 export interface WireFilters {
   /** Player or school name. */

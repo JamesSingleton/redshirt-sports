@@ -167,10 +167,7 @@ export async function getVotingWeek(
 }
 
 /** Pure: ESPN calendar week containing `date` (legacy ints). */
-export function resolveCalendarWeekFromSeason(
-  season: Season,
-  date: Date,
-): number {
+function resolveCalendarWeekFromSeason(season: Season, date: Date): number {
   if (!season.types.length) {
     return LEGACY_PRESEASON_WEEK;
   }

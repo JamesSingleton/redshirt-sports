@@ -26,7 +26,7 @@ export type LinkValue = {
 };
 
 /** Hosts that are this site, so a URL on them should be a path instead. */
-export function isOwnSiteUrl(value: string): boolean {
+function isOwnSiteUrl(value: string): boolean {
   try {
     return SITE_HOSTS.includes(new URL(value).hostname);
   } catch {

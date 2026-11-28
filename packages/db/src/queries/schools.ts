@@ -41,14 +41,6 @@ export async function getSchoolsBySanityIds(sanityIds: string[]) {
   );
 }
 
-/** @deprecated Prefer getSchoolsBySanityIds when eligibility is needed. */
-export async function getSchoolIdsBySanityIds(sanityIds: string[]) {
-  const schools = await getSchoolsBySanityIds(sanityIds);
-  return new Map(
-    [...schools.entries()].map(([sanityId, s]) => [sanityId, s.id]),
-  );
-}
-
 export type SchoolRankingsDisplay = {
   name: string | null;
   shortName: string | null;

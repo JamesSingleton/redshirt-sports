@@ -79,13 +79,13 @@ export type BracketGameView = {
   feeders: Partial<Record<BracketSide, string>>;
 };
 
-export type BracketColumnView = {
+type BracketColumnView = {
   roundKey: string;
   roundLabel: string;
   games: BracketGameView[];
 };
 
-export type BracketHalfView = {
+type BracketHalfView = {
   /** Grid rows in the half; every column shares them. */
   rows: number;
   /** Outermost round first. */

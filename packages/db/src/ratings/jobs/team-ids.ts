@@ -28,7 +28,7 @@ import {
 const PROVIDER = EXTERNAL_ID_PROVIDERS[0];
 
 /** The provider uses one team id per school across these leagues (in Division I). */
-export const CATALOG_LEAGUES = [
+const CATALOG_LEAGUES = [
   "football/college-football",
   "basketball/mens-college-basketball",
   "basketball/womens-college-basketball",

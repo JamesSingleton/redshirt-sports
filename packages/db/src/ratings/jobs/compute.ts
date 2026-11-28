@@ -185,10 +185,7 @@ export async function loadRatingInputs(
 }
 
 /** Restrict to games through `week` for the checksum and the "through" time. */
-export function gamesThrough(
-  inputs: RatingInputs,
-  week: CalendarWeek,
-): EngineGame[] {
+function gamesThrough(inputs: RatingInputs, week: CalendarWeek): EngineGame[] {
   return inputs.games.filter((game) => game.weekIndex <= week.index);
 }
 
@@ -197,7 +194,7 @@ export function gamesThrough(
  * (scores, site, overtime, status), every scheduled game (remaining SOS), the
  * members and their priors, the as-of week, and the full config.
  */
-export function ratingChecksum(
+function ratingChecksum(
   pool: Pool,
   week: CalendarWeek,
   inputs: RatingInputs,

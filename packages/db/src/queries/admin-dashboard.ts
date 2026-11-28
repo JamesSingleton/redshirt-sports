@@ -19,7 +19,7 @@ import {
   type VotingSeasonInfo,
 } from "./seasons";
 
-export type AdminDashboardPanelRow = {
+type AdminDashboardPanelRow = {
   id: string;
   name: string;
   slug: string;

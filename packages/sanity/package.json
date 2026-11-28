@@ -22,7 +22,6 @@
     "./external-refs": "./src/external-refs.ts"
   },
   "dependencies": {
-    "@sanity/asset-utils": "^2.3.0",
     "@sanity/client": "catalog:",
     "@sanity/image-url": "^2.2.0",
     "@t3-oss/env-nextjs": "^0.13.11",

@@ -15,7 +15,7 @@ import { timedStep } from "@/lib/slow-steps";
  * checks it with `requireArea`. Admins (`isAdmin`) get all of them; staff
  * roles get only their own.
  */
-export const AREAS = ["admin", "portal", "ballots"] as const;
+const AREAS = ["admin", "portal", "ballots"] as const;
 export type Area = (typeof AREAS)[number];
 
 const ROLE_AREAS: Record<StaffRole, readonly Area[]> = {
@@ -42,7 +42,7 @@ export interface Access {
  * claim (Clerk copies public metadata into it). Cached per request, so the
  * layout, page, and data loaders share one `auth.protect`.
  */
-export const getAccess = cache(async (): Promise<Access> => {
+const getAccess = cache(async (): Promise<Access> => {
   const { userId, sessionClaims } = await timedStep("auth: protect", () =>
     auth.protect(),
   );
