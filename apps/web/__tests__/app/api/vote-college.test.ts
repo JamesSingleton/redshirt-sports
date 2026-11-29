@@ -1,5 +1,6 @@
 import {
   ballotBody,
+  eligibleSanityIds,
   sampleBallotEntry,
   schoolIdMap,
   seasonInfoInSeason,
@@ -19,6 +20,7 @@ const {
   mockHasVoterVoted,
   mockResolveWeekIdForLegacyWeek,
   mockGetSchoolsBySanityIds,
+  mockGetBallotEligibleSanityIds,
   mockSubmitBallot,
   mockUpdateBallot,
   mockArePollRankingsPublished,
@@ -44,6 +46,7 @@ const {
     mockHasVoterVoted: vi.fn(),
     mockResolveWeekIdForLegacyWeek: vi.fn(),
     mockGetSchoolsBySanityIds: vi.fn(),
+    mockGetBallotEligibleSanityIds: vi.fn(),
     mockSubmitBallot: vi.fn(),
     mockUpdateBallot: vi.fn(),
     mockArePollRankingsPublished: vi.fn(),
@@ -76,6 +79,10 @@ vi.mock("@redshirt-sports/db/queries", () => ({
 
 vi.mock("@redshirt-sports/analytics/server", () => ({
   analytics: { capture: mockAnalyticsCapture },
+}));
+
+vi.mock("@/lib/ballot-eligible-schools", () => ({
+  getBallotEligibleSanityIds: mockGetBallotEligibleSanityIds,
 }));
 
 vi.mock("@sentry/nextjs", () => ({
@@ -133,6 +140,9 @@ function resetHappyPathMocks() {
   mockHasVoterVoted.mockReset().mockResolvedValue(false);
   mockResolveWeekIdForLegacyWeek.mockReset().mockResolvedValue(TEST_WEEK_ID);
   mockGetSchoolsBySanityIds.mockReset().mockResolvedValue(schoolIdMap());
+  mockGetBallotEligibleSanityIds
+    .mockReset()
+    .mockResolvedValue(eligibleSanityIds());
   mockSubmitBallot.mockReset().mockResolvedValue(undefined);
   mockUpdateBallot.mockReset().mockResolvedValue(undefined);
   mockArePollRankingsPublished.mockReset().mockResolvedValue(false);
@@ -319,6 +329,23 @@ describe("POST /api/vote/college/[sport]/rankings/[division]", () => {
     expect(res.status).toBe(400);
     const body = await res.json();
     expect(body.error).toMatch(/not eligible/i);
+  });
+
+  it("returns 400 for a school outside the poll's division", async () => {
+    const eligible = eligibleSanityIds();
+    eligible.delete("sanity-school-7");
+    mockGetBallotEligibleSanityIds.mockResolvedValue(eligible);
+    const res = await POST(postRequest(ballotBody()), {
+      params: voteParams(),
+    });
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(body.error).toMatch(/does not play in this poll's division/);
+    expect(mockGetBallotEligibleSanityIds).toHaveBeenCalledWith(
+      "football",
+      "fbs",
+    );
+    expect(mockSubmitBallot).not.toHaveBeenCalled();
   });
 
   it("submits ballot and returns 200 on happy path", async () => {

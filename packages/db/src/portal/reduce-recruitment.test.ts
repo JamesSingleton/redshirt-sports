@@ -159,6 +159,48 @@ describe("reduceRecruitment", () => {
     expect(state.status).toBe("entered");
   });
 
+  it("matches a hand-typed name to the linked school with that name", () => {
+    const osu = { schoolNames: ["The Ohio State University", "Ohio State"] };
+    expect(() =>
+      reduceRecruitment([
+        event("entered", 1),
+        event("offered", 2, "osu", osu),
+        event("offered", 3, null, { schoolName: " ohio state " }),
+      ]),
+    ).toThrow("already offered");
+
+    const state = reduceRecruitment([
+      event("entered", 1),
+      event("committed", 2, "osu", osu),
+      event("enrolled", 3, null, { schoolName: "Ohio State" }),
+    ]);
+    expect(state.status).toBe("enrolled");
+    // The linked school wins over the free-text copy of it.
+    expect(state.destination).toEqual({ schoolId: "osu", schoolName: null });
+    expect(state.offers).toEqual([]);
+  });
+
+  it("keeps a linked school and a different hand-typed one apart", () => {
+    const state = reduceRecruitment([
+      event("entered", 1),
+      event("offered", 2, "osu", { schoolNames: ["Ohio State", null] }),
+      event("offered", 3, null, { schoolName: "Ohio" }),
+      event("offered", 4, null, { schoolName: "" }),
+    ]);
+    expect(state.offers.map((offer) => offer.schoolId)).toEqual([
+      "osu",
+      null,
+      null,
+    ]);
+    expect(() =>
+      reduceRecruitment([
+        event("entered", 1),
+        event("committed", 2, "osu"),
+        event("enrolled", 3, null, { schoolName: "Ohio State" }),
+      ]),
+    ).toThrow("different school");
+  });
+
   it("ignores voided events", () => {
     const state = reduceRecruitment([
       event("entered", 2),

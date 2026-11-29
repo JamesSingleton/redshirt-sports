@@ -411,14 +411,18 @@ export async function arePollRankingsPublished({
   return row.length > 0;
 }
 
-export async function deletePollRankings({
-  pollId,
-  weekId,
-}: {
-  pollId: string;
-  weekId: string;
-}) {
-  const deleted = await db
+/** Pass `executor` to run inside a caller's transaction. */
+export async function deletePollRankings(
+  {
+    pollId,
+    weekId,
+  }: {
+    pollId: string;
+    weekId: string;
+  },
+  executor: Pick<typeof db, "delete"> = db,
+) {
+  const deleted = await executor
     .delete(pollRankingsTable)
     .where(
       and(

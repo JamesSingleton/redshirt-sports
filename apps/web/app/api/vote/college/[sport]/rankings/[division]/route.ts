@@ -18,6 +18,7 @@ import {
 import * as Sentry from "@sentry/nextjs";
 import { z } from "zod";
 
+import { getBallotEligibleSanityIds } from "@/lib/ballot-eligible-schools";
 import { voteRequestSchema } from "@/lib/schemas/vote-ballot";
 import {
   processBallotSanityIds,
@@ -193,15 +194,22 @@ async function resolveVoteWrite(
   }
 
   const sanityEntries = processBallotSanityIds(validatedBody);
-  const schoolBySanityId = await getSchoolsBySanityIds(
-    sanityEntries.map((e) => e.sanityId),
-  );
+  const [schoolBySanityId, eligibleSanityIds] = await Promise.all([
+    getSchoolsBySanityIds(sanityEntries.map((e) => e.sanityId)),
+    getBallotEligibleSanityIds(validatedSport, pollSlug),
+  ]);
 
   const entries = [];
   for (const entry of sanityEntries) {
     const school = schoolBySanityId.get(entry.sanityId);
     if (!school) {
       return jsonError(`Unknown school id on ballot: ${entry.sanityId}`, 400);
+    }
+    if (!eligibleSanityIds.has(entry.sanityId)) {
+      return jsonError(
+        `School does not play in this poll's division: ${entry.sanityId}`,
+        400,
+      );
     }
     if (school.top25Eligible === false) {
       return jsonError(

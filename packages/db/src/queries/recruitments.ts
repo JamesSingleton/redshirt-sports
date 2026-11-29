@@ -25,6 +25,7 @@ import {
   type SelectRecruitment,
   type SelectRecruitmentEvent,
   schoolConferenceAffiliationsTable,
+  schoolsTable,
 } from "../schema";
 import {
   type DbExecutor,
@@ -80,7 +81,36 @@ const reducerEventColumns = {
 type ReducerEventRow = Pick<
   SelectRecruitmentEvent,
   keyof typeof reducerEventColumns
->;
+> & { knownNames?: Array<string | null> | null };
+
+/**
+ * A recruitment's events for the reducer, with each linked school's own names
+ * so a hand-typed "Ohio State" matches the linked one.
+ */
+function loadReducerEvents(tx: DbTransaction, recruitmentId: number) {
+  return tx
+    .select({
+      ...reducerEventColumns,
+      knownNames: sql<Array<
+        string | null
+      > | null>`case when ${schoolsTable.id} is null then null else array[${schoolsTable.name}, ${schoolsTable.shortName}] end`,
+    })
+    .from(recruitmentEventsTable)
+    .leftJoin(
+      schoolsTable,
+      eq(schoolsTable.id, recruitmentEventsTable.schoolId),
+    )
+    .where(eq(recruitmentEventsTable.recruitmentId, recruitmentId));
+}
+
+async function knownSchoolNames(tx: DbTransaction, schoolId: string | null) {
+  if (!schoolId) return null;
+  const [row] = await tx
+    .select({ name: schoolsTable.name, shortName: schoolsTable.shortName })
+    .from(schoolsTable)
+    .where(eq(schoolsTable.id, schoolId));
+  return row ? [row.name, row.shortName] : null;
+}
 
 /** The recruitment columns the write path reads and hands back. */
 const recruitmentColumns = {
@@ -114,6 +144,7 @@ const toReducerEvent = (event: ReducerEventRow): RecruitmentEventInput => ({
   occurredAt: event.occurredAt,
   schoolId: event.schoolId,
   schoolName: event.schoolName,
+  schoolNames: event.knownNames ?? null,
   voidedAt: event.voidedAt,
 });
 
@@ -515,12 +546,9 @@ async function insertEventLocked(
       "Portal entry not found.",
     );
   }
-  const existing = await tx
-    .select(reducerEventColumns)
-    .from(recruitmentEventsTable)
-    .where(eq(recruitmentEventsTable.recruitmentId, input.recruitmentId));
-
   const school = toSchool(input.school);
+  const existing = await loadReducerEvents(tx, input.recruitmentId);
+  const schoolNames = await knownSchoolNames(tx, school.schoolId);
   const state = reduceOrReject([
     ...existing.map(toReducerEvent),
     {
@@ -529,6 +557,7 @@ async function insertEventLocked(
       type: input.type,
       occurredAt: input.occurredAt,
       ...school,
+      schoolNames,
     },
   ]);
 
@@ -639,10 +668,7 @@ export async function voidRecruitmentEvent(input: {
         "Portal entry not found.",
       );
     }
-    const existing = await tx
-      .select(reducerEventColumns)
-      .from(recruitmentEventsTable)
-      .where(eq(recruitmentEventsTable.recruitmentId, target.recruitmentId));
+    const existing = await loadReducerEvents(tx, target.recruitmentId);
     const event = existing.find((row) => row.id === input.eventId);
     if (!event) {
       throw new PortalWriteError("event_not_found", "Event not found.");

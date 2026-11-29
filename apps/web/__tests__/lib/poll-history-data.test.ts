@@ -161,6 +161,49 @@ describe("poll history data", () => {
     ).toHaveBeenCalledTimes(1);
   });
 
+  it("leaves teams that only received votes out of the ranked history", async () => {
+    mockGetCachedWeeksThatHaveVotes.mockResolvedValue([{ week: 2 }]);
+    mockGetCachedFinalRankingsForLegacyWeeksInYear.mockResolvedValue(
+      new Map([
+        [
+          2,
+          {
+            rankings: [
+              {
+                _id: "t1",
+                rank: 1,
+                name: "Alabama",
+                shortName: "Alabama",
+                _points: 50,
+              },
+              {
+                _id: "t2",
+                rank: 25,
+                name: "Baylor",
+                shortName: "Baylor",
+                _points: 2,
+              },
+              {
+                _id: "t3",
+                rank: 26,
+                name: "Cal",
+                shortName: "Cal",
+                _points: 1,
+              },
+            ],
+          },
+        ],
+      ]),
+    );
+    const season = await getCachedPollHistoryForDivision({
+      sport: "football",
+      division: "fbs",
+      year: 2026,
+    });
+    expect(season?.teams.map((team) => team.teamId)).toEqual(["t1", "t2"]);
+    expect(season?.teams[1]).toMatchObject({ low: 25, weeksRanked: 1 });
+  });
+
   it("returns null when no weeks produce a number one", async () => {
     mockGetCachedFinalRankingsForLegacyWeeksInYear.mockResolvedValue(new Map());
     await expect(

@@ -173,14 +173,17 @@ export async function recordMissedBallotsForPollWeek(
 }
 
 /** Unpublish reopens ballots, so unexcused misses for that week no longer stand. */
-export async function clearUnexcusedMissesForPollWeek({
-  pollId,
-  weekId,
-}: {
-  pollId: string;
-  weekId: string;
-}) {
-  await db
+export async function clearUnexcusedMissesForPollWeek(
+  {
+    pollId,
+    weekId,
+  }: {
+    pollId: string;
+    weekId: string;
+  },
+  executor: DbExecutor = db,
+) {
+  await executor
     .delete(pollMissedBallotsTable)
     .where(
       and(

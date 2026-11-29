@@ -1,5 +1,6 @@
 import {
   ballotBody,
+  eligibleSanityIds,
   schoolIdMap,
   seasonInfoInSeason,
   TEST_POLL_ID,
@@ -22,6 +23,7 @@ const {
   mockHasVoterVoted,
   mockResolveWeekIdForLegacyWeek,
   mockGetSchoolsBySanityIds,
+  mockGetBallotEligibleSanityIds,
   mockSubmitBallot,
   mockArePollRankingsPublished,
   mockGetVoterBallots,
@@ -44,6 +46,7 @@ const {
     mockHasVoterVoted: vi.fn(),
     mockResolveWeekIdForLegacyWeek: vi.fn(),
     mockGetSchoolsBySanityIds: vi.fn(),
+    mockGetBallotEligibleSanityIds: vi.fn(),
     mockSubmitBallot: vi.fn(),
     mockArePollRankingsPublished: vi.fn(),
     mockGetVoterBallots: vi.fn(),
@@ -74,6 +77,10 @@ vi.mock("@redshirt-sports/analytics/server", () => ({
   analytics: { capture: vi.fn() },
 }));
 
+vi.mock("@/lib/ballot-eligible-schools", () => ({
+  getBallotEligibleSanityIds: mockGetBallotEligibleSanityIds,
+}));
+
 vi.mock("@sentry/nextjs", () => ({
   captureException: vi.fn(),
 }));
@@ -100,6 +107,9 @@ describe("vote submit flow", () => {
     mockHasVoterVoted.mockReset().mockResolvedValue(false);
     mockResolveWeekIdForLegacyWeek.mockReset().mockResolvedValue(TEST_WEEK_ID);
     mockGetSchoolsBySanityIds.mockReset().mockResolvedValue(schoolIdMap());
+    mockGetBallotEligibleSanityIds
+      .mockReset()
+      .mockResolvedValue(eligibleSanityIds());
     mockSubmitBallot.mockReset().mockResolvedValue(undefined);
     mockArePollRankingsPublished.mockReset().mockResolvedValue(false);
     mockRequireVotingSeasonInfo
