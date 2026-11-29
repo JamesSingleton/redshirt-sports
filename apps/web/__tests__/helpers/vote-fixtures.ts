@@ -57,6 +57,13 @@ export function schoolIdMap(
   return map;
 }
 
+/** The Sanity ids `schoolIdMap()` uses, as the poll's eligible schools. */
+export function eligibleSanityIds() {
+  return new Set(
+    Array.from({ length: 25 }, (_, i) => `sanity-school-${i + 1}`),
+  );
+}
+
 export function voteParams(
   sport = "football",
   division = "fbs",

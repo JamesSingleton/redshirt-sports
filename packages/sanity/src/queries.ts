@@ -883,17 +883,19 @@ const conferenceIdsInSubgrouping = /* groq */ `*[
  * their own override when set, otherwise through their conference. Matches
  * on ids instead of resolving a conference for each of 1,100+ schools.
  */
+const schoolInSportSubgrouping = /* groq */ `
+  _type == "school" &&
+  count(conferenceAffiliations[
+    sport._ref == ${sportIdBySlug} &&
+    select(
+      defined(subgroupingOverride) => subgroupingOverride._ref in ${subgroupingIdsBySlug},
+      conference._ref in ${conferenceIdsInSubgrouping}
+    )
+  ]) > 0
+`;
+
 export const schoolsBySportAndSubgroupingStringQuery = defineQuery(/* groq */ `
-  *[
-    _type == "school" &&
-    count(conferenceAffiliations[
-      sport._ref == ${sportIdBySlug} &&
-      select(
-        defined(subgroupingOverride) => subgroupingOverride._ref in ${subgroupingIdsBySlug},
-        conference._ref in ${conferenceIdsInSubgrouping}
-      )
-    ]) > 0
-  ] | order(shortName asc) {
+  *[${schoolInSportSubgrouping}] | order(shortName asc) {
     _id,
     name,
     shortName,
@@ -908,6 +910,12 @@ export const schoolsBySportAndSubgroupingStringQuery = defineQuery(/* groq */ `
       }
     }
   }
+`);
+
+/** Ids of the schools the vote form offers, so the vote API can reject any other. */
+export const ballotSchoolIdsBySportAndSubgroupingQuery =
+  defineQuery(/* groq */ `
+  *[${schoolInSportSubgrouping}]._id
 `);
 
 const collegeNewsFilter = /* groq */ `

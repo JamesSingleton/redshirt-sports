@@ -41,9 +41,12 @@ import {
   db,
   FIXTURE_POLL_SLUG,
   FIXTURE_YEAR,
+  holdPollWeekLock,
   type PollWeekFixture,
   releaseLockHolders,
   resetDatabase,
+  settledWithin,
+  waitForAdvisoryLockWaiter,
 } from "./fixtures";
 
 let fixture: PollWeekFixture;
@@ -236,6 +239,38 @@ describe("missed ballots at publish", () => {
     expect(await missesFor(late.id)).toHaveLength(0);
   });
 
+  it("unpublishes under the poll-week lock, all or nothing", async () => {
+    const [voter, late] = await Promise.all([
+      createVoter(fixture),
+      createVoter(fixture),
+    ]);
+    await submit(voter.id, 0);
+    await publish(0);
+
+    // While a publish (or ballot write) holds the lock, unpublish waits with
+    // both the rankings and the misses untouched.
+    const holder = holdPollWeekLock(fixture.pollId, fixture.weekIds[0]!);
+    await holder.ready;
+    const pending = unpublishPollRankingsForWeek(weekInput(0));
+    await waitForAdvisoryLockWaiter();
+    expect(await settledWithin(pending, 300)).toBe("pending");
+    expect(await missesFor(late.id)).toHaveLength(1);
+    const rankingRows = () =>
+      db
+        .select({ id: pollRankingsTable.id })
+        .from(pollRankingsTable)
+        .where(eq(pollRankingsTable.weekId, fixture.weekIds[0]!));
+    expect((await rankingRows()).length).toBeGreaterThan(0);
+
+    holder.release();
+    await holder.done;
+    await expect(pending).resolves.toMatchObject({
+      deleted: fixture.schoolIds.length,
+    });
+    expect(await rankingRows()).toHaveLength(0);
+    expect(await missesFor(late.id)).toHaveLength(0);
+  });
+
   it("lists current and locked-out voters, not ones removed from the poll or panel", async () => {
     const [voter, lockedOut, removed, uncredentialed] = await Promise.all([
       createVoter(fixture),
@@ -258,7 +293,7 @@ describe("missed ballots at publish", () => {
     const [attendance] = await listPollAttendance(
       new Date(`${FIXTURE_YEAR}-10-01T00:00:00Z`),
     );
-    expect(attendance?.voters.map((row) => row.lastName)).toEqual(["Locked"]);
+    expect(attendance?.voters.map((row) => row.userId)).toEqual([lockedOut.id]);
     expect(await missesFor(removed.id)).toHaveLength(2);
   });
 

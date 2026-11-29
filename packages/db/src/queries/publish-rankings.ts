@@ -185,8 +185,9 @@ function tallyTeamPoints(votes: BallotVote[]): TeamPoint[] {
 function toRankingRows(teamPoints: TeamPoint[]) {
   return teamPoints.map((team) => ({
     schoolId: team.schoolId,
-    // Match existing cron behavior: keep ordinal for ORV rows too.
-    rank: team.rank && team.rank <= 25 ? team.rank : (team.rank ?? null),
+    // Every row keeps its ordinal, ORV rows too (26, 27, ...). Readers treat
+    // rank > 25 as unranked.
+    rank: team.rank ?? null,
     points: team.totalPoints,
     firstPlaceVotes: team.firstPlaceVotes,
     isTie: team.isTie ?? false,
@@ -572,15 +573,17 @@ export async function unpublishPollRankingsForWeek({
     legacyWeek: week,
   });
 
-  const result = await deletePollRankings({
-    pollId: poll.id,
-    weekId,
-  });
-  await clearUnexcusedMissesForPollWeek({ pollId: poll.id, weekId });
+  // One transaction under the publish lock: a publish can't land between the
+  // two deletes and have its misses cleared while its rankings stay up.
+  return db.transaction(async (tx) => {
+    await lockPollWeek(tx, poll.id, weekId);
+    const result = await deletePollRankings({ pollId: poll.id, weekId }, tx);
+    await clearUnexcusedMissesForPollWeek({ pollId: poll.id, weekId }, tx);
 
-  return {
-    pollId: poll.id,
-    weekId,
-    deleted: result.deleted,
-  };
+    return {
+      pollId: poll.id,
+      weekId,
+      deleted: result.deleted,
+    };
+  });
 }

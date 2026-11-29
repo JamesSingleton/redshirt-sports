@@ -39,6 +39,9 @@ import {
 } from "../schema";
 import { schoolLogoImage } from "./rankings";
 
+/** Rows past this rank only received votes: a team there is unranked. */
+const POLL_TOP_RANK = 25;
+
 type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 export type BracketKind = "projection" | "official";
@@ -963,7 +966,7 @@ export async function getBracketTeamStats(
       record: winLoss(results),
       divisionRecord: divisionWinLoss(results),
       poll:
-        pollRow?.rank != null
+        pollRow?.rank != null && pollRow.rank <= POLL_TOP_RANK
           ? {
               rank: pollRow.rank,
               points: pollRow.points,

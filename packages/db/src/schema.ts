@@ -478,7 +478,7 @@ export const pollMissedBallotsTable = pgTable(
   ],
 );
 
-/** Published Top 25 + others receiving votes. `rank` null = ORV only. */
+/** Published Top 25 + others receiving votes. Rank > 25 (or a legacy null) = ORV only. */
 export const pollRankingsTable = pgTable(
   "poll_rankings",
   {

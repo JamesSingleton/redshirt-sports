@@ -4,6 +4,7 @@ import {
   weekTitle,
 } from "@redshirt-sports/clients/espn";
 
+import { TOP_25 } from "@/lib/constants";
 import {
   getCachedFinalRankingsForLegacyWeeksInYear,
   getCachedWeeksThatHaveVotes,
@@ -90,7 +91,9 @@ export async function getCachedPollHistoryForDivision({
     const weekSegment = formatWeekSegment(week);
     const ranksByTeamId = new Map<string, number>();
     for (const team of weekRankings.rankings) {
-      if (team.rank != null) {
+      // Teams that only received votes keep their ordinal (26, 27, ...) but
+      // were not ranked that week.
+      if (team.rank != null && team.rank <= TOP_25) {
         ranksByTeamId.set(team._id, team.rank);
         if (!teamMeta.has(team._id)) {
           teamMeta.set(team._id, {
