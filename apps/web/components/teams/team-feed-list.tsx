@@ -1,7 +1,8 @@
 import { Separator } from "@redshirt-sports/ui/components/separator";
 import Link from "next/link";
 
-import CustomImage, { IMAGE_SIZES } from "@/components/sanity-image";
+import CustomImage from "@/components/sanity-image";
+import { IMAGE_SIZES } from "@/lib/image-sizes";
 import {
   type TeamPost,
   TeamRelativeDate,

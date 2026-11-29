@@ -9,7 +9,10 @@ import { GeistSans } from "geist/font/sans";
 import type { Metadata, Viewport } from "next";
 import { draftMode } from "next/headers";
 import { connection } from "next/server";
-import { VisualEditing } from "next-sanity/visual-editing";
+import {
+  perspectiveChangeAction,
+  variantChangeAction,
+} from "next-sanity/visual-editing/server-actions";
 import { Suspense } from "react";
 import { preconnect, prefetchDNS } from "react-dom";
 
@@ -17,9 +20,12 @@ import {
   CachedBreakingNewsServer,
   DraftAwareBreakingNews,
 } from "@/components/breaking-news";
-import { DisableDraftMode } from "@/components/disable-draft-mode";
 import { CachedFooterServer, FooterSkeleton } from "@/components/footer";
 import { CachedCombinedJsonLd } from "@/components/json-ld";
+import {
+  LazyDisableDraftMode,
+  LazyVisualEditing,
+} from "@/components/lazy-draft-tools";
 import { CachedNavbarServer } from "@/components/navbar";
 import { NavbarSkeleton } from "@/components/navbar-skeleton";
 import { Providers } from "@/components/providers";
@@ -102,8 +108,11 @@ export default async function RootLayout({
         />
         {isDraftMode ? (
           <>
-            <VisualEditing />
-            <DisableDraftMode />
+            <LazyVisualEditing
+              onPerspectiveChange={perspectiveChangeAction}
+              onVariantChange={variantChangeAction}
+            />
+            <LazyDisableDraftMode />
           </>
         ) : null}
         {isDraftMode ? (

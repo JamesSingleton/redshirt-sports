@@ -12,6 +12,7 @@ import {
 import { client, urlFor } from "@redshirt-sports/sanity/client";
 import { schoolsByIdQuery } from "@redshirt-sports/sanity/queries";
 import { buttonVariants } from "@redshirt-sports/ui/components/button";
+import { Skeleton } from "@redshirt-sports/ui/components/skeleton";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -64,9 +65,59 @@ export default function VoteConfirmationPage({
   params: Promise<{ sport: string; division: string }>;
 }) {
   return (
-    <Suspense>
+    <Suspense fallback={<VoteConfirmationSkeleton />}>
       <VoteConfirmationContent params={params} />
     </Suspense>
+  );
+}
+
+const BALLOT_SIZE = 25;
+
+/**
+ * Same boxes as `VoteConfirmationContent`, so nothing moves when the ballot
+ * streams in. Voters arrive here from `router.push` after the ballot POST,
+ * well over 500ms after their click, so the browser counts any movement as
+ * layout shift. With no fallback, the page was an empty main and the footer,
+ * and the ballot then pushed the footer down the screen (CLS near 1.0 on
+ * phones). Keep the classes in step with the real page below.
+ */
+export function VoteConfirmationSkeleton() {
+  return (
+    <div
+      className="container flex flex-1 flex-col items-center justify-center gap-8 px-4 py-8"
+      aria-busy="true"
+      data-testid="vote-confirmation-skeleton"
+    >
+      <span className="sr-only">Loading your ballot</span>
+      {/* Heading (text-3xl, 2.25rem lines) and two text-base paragraphs; the
+          long division title wraps to three lines on phones, one on xl. */}
+      <div className="flex w-full flex-col items-center space-y-4 text-center">
+        <Skeleton className="h-27 w-full max-w-3xl sm:h-18 xl:h-9" />
+        <Skeleton className="h-18 w-full max-w-2xl sm:h-12 lg:h-6" />
+        <Skeleton className="h-12 w-full max-w-xl sm:h-6" />
+      </div>
+      <div className="grid grid-cols-2 gap-6 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7">
+        {Array.from({ length: BALLOT_SIZE }, (_, index) => (
+          <div className="flex flex-col items-center gap-2" key={index}>
+            <Skeleton className="h-16 w-16 rounded-full" />
+            <Skeleton className="h-6 w-20" />
+          </div>
+        ))}
+      </div>
+      {/* BallotShare: heading, 4:5 preview, two buttons. */}
+      <div className="flex w-full max-w-md flex-col items-center gap-4">
+        <Skeleton className="h-7 w-44" />
+        <Skeleton className="aspect-[4/5] w-full rounded-lg" />
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          <Skeleton className="h-9 w-28" />
+          <Skeleton className="h-9 w-36" />
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center justify-center gap-3">
+        <Skeleton className="h-9 w-24" />
+        <Skeleton className="h-9 w-28" />
+      </div>
+    </div>
   );
 }
 

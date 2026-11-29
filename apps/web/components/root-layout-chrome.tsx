@@ -1,8 +1,3 @@
-import { SanityLive } from "@redshirt-sports/sanity/live";
-import { draftMode } from "next/headers";
-import { VisualEditing } from "next-sanity/visual-editing";
-
-import { DisableDraftMode } from "@/components/disable-draft-mode";
 import { CachedFooterServer } from "@/components/footer";
 import { CachedCombinedJsonLd } from "@/components/json-ld";
 import { CachedNavbarServer } from "@/components/navbar";
@@ -21,19 +16,4 @@ export async function DraftAwareFooter() {
 export async function DraftAwareJsonLd() {
   const options = await resolveDynamicFetchOptions();
   return <CachedCombinedJsonLd {...options} />;
-}
-
-export async function DraftAwareLiveAndEditing() {
-  const isDraftMode = (await draftMode()).isEnabled;
-  return (
-    <>
-      <SanityLive includeDrafts={isDraftMode} />
-      {isDraftMode ? (
-        <>
-          <VisualEditing />
-          <DisableDraftMode />
-        </>
-      ) : null}
-    </>
-  );
 }

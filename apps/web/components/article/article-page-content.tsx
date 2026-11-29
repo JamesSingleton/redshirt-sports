@@ -15,7 +15,7 @@ import {
 } from "@/components/article/article-standards";
 import { ArticleTaggedTeamsRow } from "@/components/article/article-tagged-teams-row";
 import { RichText } from "@/components/rich-text";
-import CustomImage, { IMAGE_SIZES } from "@/components/sanity-image";
+import CustomImage from "@/components/sanity-image";
 import { ArticleHeroTransition } from "@/components/view-transitions/article-hero-transition";
 import {
   articleKicker,
@@ -24,6 +24,7 @@ import {
 } from "@/lib/article-page";
 import { getArticleRelatedPosts } from "@/lib/article-related";
 import { getArticleTagNames } from "@/lib/article-seo";
+import { IMAGE_SIZES } from "@/lib/image-sizes";
 import type { ArticleLists } from "@/lib/post-lists";
 import { getCollegeSportSection } from "@/lib/sport-section";
 

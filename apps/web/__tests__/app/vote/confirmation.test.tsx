@@ -112,6 +112,7 @@ import { Suspense } from "react";
 
 import VoteConfirmationPage, {
   VoteConfirmationContent,
+  VoteConfirmationSkeleton,
 } from "@/app/(auth)/(vote)/vote/college/[sport]/[division]/confirmation/page";
 
 describe("VoteConfirmationContent", () => {
@@ -357,6 +358,17 @@ describe("VoteConfirmationContent", () => {
     expect(ui.type).toBe(Suspense);
     expect(ui.props.children.type).toBe(VoteConfirmationContent);
     expect(ui.props.children.props.params).toBe(params);
+    expect(ui.props.fallback.type).toBe(VoteConfirmationSkeleton);
+  });
+
+  it("reserves the ballot's space while it streams in", () => {
+    render(<VoteConfirmationSkeleton />);
+
+    const skeleton = screen.getByTestId("vote-confirmation-skeleton");
+    expect(skeleton).toHaveAttribute("aria-busy", "true");
+    // One placeholder per ranked team, plus the 4:5 share preview box.
+    expect(skeleton.querySelectorAll(".h-16.w-16")).toHaveLength(25);
+    expect(skeleton.querySelector(".aspect-\\[4\\/5\\]")).not.toBeNull();
   });
 
   it("falls back to school name and unknown sport or division labels", async () => {

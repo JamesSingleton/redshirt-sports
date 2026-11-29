@@ -11,8 +11,9 @@ import {
 } from "next-sanity";
 
 import { BracketEmbed } from "@/components/bracket/bracket-embed";
-import CustomImage, { IMAGE_SIZES } from "@/components/sanity-image";
+import CustomImage from "@/components/sanity-image";
 import { ReactTweet as Tweet } from "@/components/tweet";
+import { IMAGE_SIZES } from "@/lib/image-sizes";
 import { PortableTable } from "./portable-table";
 import { YouTubeEmbedComponent } from "./youtube-embed";
 

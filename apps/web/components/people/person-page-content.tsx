@@ -6,8 +6,9 @@ import { SiteBreadcrumb } from "@/components/chrome/site-breadcrumb";
 import { SiteSocialButtons } from "@/components/contact/site-social-buttons";
 import { ArchivePublishedTime } from "@/components/news/archive-published-time";
 import PaginationControls from "@/components/pagination-controls";
-import CustomImage, { IMAGE_SIZES } from "@/components/sanity-image";
+import CustomImage from "@/components/sanity-image";
 import { perPage } from "@/lib/constants";
+import { IMAGE_SIZES } from "@/lib/image-sizes";
 import { postArchiveKicker } from "@/lib/news-archive";
 
 type PersonAuthor = {

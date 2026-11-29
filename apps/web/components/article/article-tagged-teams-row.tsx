@@ -9,8 +9,9 @@ import {
   useState,
 } from "react";
 
-import CustomImage, { IMAGE_SIZES } from "@/components/sanity-image";
+import CustomImage from "@/components/sanity-image";
 import type { ArticleTeamInStory } from "@/lib/article-page";
+import { IMAGE_SIZES } from "@/lib/image-sizes";
 
 function useScrollFades(scrollerRef: RefObject<HTMLElement | null>) {
   const [fadeStart, setFadeStart] = useState(false);

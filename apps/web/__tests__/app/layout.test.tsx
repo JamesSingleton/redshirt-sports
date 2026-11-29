@@ -50,12 +50,14 @@ vi.mock("@redshirt-sports/ui/components/toast", () => ({
   Toaster: () => null,
 }));
 
-vi.mock("next-sanity/visual-editing", () => ({
-  VisualEditing: () => <div data-testid="visual-editing" />,
+vi.mock("@/components/lazy-draft-tools", () => ({
+  LazyVisualEditing: () => <div data-testid="visual-editing" />,
+  LazyDisableDraftMode: () => <div data-testid="disable-draft" />,
 }));
 
-vi.mock("@/components/disable-draft-mode", () => ({
-  DisableDraftMode: () => <div data-testid="disable-draft" />,
+vi.mock("next-sanity/visual-editing/server-actions", () => ({
+  perspectiveChangeAction: vi.fn(),
+  variantChangeAction: vi.fn(),
 }));
 
 vi.mock("@/components/footer", () => ({
@@ -92,7 +94,6 @@ import RootLayout from "@/app/layout";
 import {
   DraftAwareFooter,
   DraftAwareJsonLd,
-  DraftAwareLiveAndEditing,
   DraftAwareNavbar,
 } from "@/components/root-layout-chrome";
 
@@ -190,10 +191,6 @@ describe("DraftAware layout chrome", () => {
 
     render(await DraftAwareJsonLd());
     expect(screen.getByTestId("json-ld")).toBeInTheDocument();
-
-    render(await DraftAwareLiveAndEditing());
-    expect(screen.getByTestId("sanity-live")).toBeInTheDocument();
-    expect(screen.queryByTestId("visual-editing")).not.toBeInTheDocument();
   });
 
   it("renders draft-mode UI when draft mode is enabled", async () => {
@@ -211,22 +208,5 @@ describe("DraftAware layout chrome", () => {
 
     render(await DraftAwareJsonLd());
     expect(screen.getByTestId("json-ld")).toBeInTheDocument();
-
-    render(await DraftAwareLiveAndEditing());
-    expect(screen.getByTestId("visual-editing")).toBeInTheDocument();
-    expect(screen.getByTestId("disable-draft")).toBeInTheDocument();
-  });
-
-  it("does not force SanityLive waitFor=function in production", async () => {
-    const originalEnv = process.env.VERCEL_ENV;
-    process.env.VERCEL_ENV = "production";
-
-    render(await DraftAwareLiveAndEditing());
-
-    expect(screen.getByTestId("sanity-live")).toHaveAttribute(
-      "data-wait-for",
-      "",
-    );
-    process.env.VERCEL_ENV = originalEnv;
   });
 });

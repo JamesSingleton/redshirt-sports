@@ -3,8 +3,9 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { RelativeTime } from "@/components/relative-time";
-import CustomImage, { IMAGE_SIZES } from "@/components/sanity-image";
+import CustomImage from "@/components/sanity-image";
 import { buildHomeCoverageSections } from "@/lib/home-sections";
+import { IMAGE_SIZES } from "@/lib/image-sizes";
 
 type SanityImage = Parameters<typeof CustomImage>[0]["image"];
 

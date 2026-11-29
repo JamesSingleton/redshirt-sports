@@ -4,8 +4,9 @@ import Link from "next/link";
 
 import FormatDate from "@/components/format-date";
 import { ArticleHeroTransition } from "@/components/view-transitions/article-hero-transition";
+import { IMAGE_SIZES } from "@/lib/image-sizes";
 import { NAV_FORWARD_TRANSITION } from "@/lib/view-transition-nav";
-import CustomImage, { IMAGE_SIZES } from "./sanity-image";
+import CustomImage from "./sanity-image";
 
 export default function ArticleCard({
   title,
