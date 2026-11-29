@@ -3,8 +3,9 @@ import { cn } from "@redshirt-sports/ui/lib/utils";
 import Link from "next/link";
 import type { StegaBranded } from "next-sanity";
 
-import CustomImage, { IMAGE_SIZES } from "@/components/sanity-image";
+import CustomImage from "@/components/sanity-image";
 import { TeamRelativeDate } from "@/components/teams/team-relative-date";
+import { IMAGE_SIZES } from "@/lib/image-sizes";
 
 export { TeamRelativeDate };
 
@@ -61,6 +62,7 @@ function TeamPostImage({
   className,
   quality = 62,
   sizes,
+  priority = false,
 }: {
   image: StegaBranded<TeamPost>["image"];
   width: number;
@@ -68,6 +70,8 @@ function TeamPostImage({
   className?: string;
   quality?: number;
   sizes?: string;
+  /** Eager, high-priority fetch: only for the image that is the page's LCP. */
+  priority?: boolean;
 }) {
   if (!image?.asset) {
     return <div className={className} aria-hidden />;
@@ -82,6 +86,7 @@ function TeamPostImage({
       mode="cover"
       quality={quality}
       sizes={sizes}
+      priority={priority}
     />
   );
 }
@@ -101,6 +106,9 @@ export function TeamFeaturedArticle({
       height={225}
       className="h-full w-full object-cover"
       sizes={IMAGE_SIZES.teamFeatured}
+      // The featured story's image is the team page's LCP element; lazy
+      // loading held its fetch until layout (~660ms on a warm cache).
+      priority
     />
   );
   const image = (

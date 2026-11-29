@@ -65,8 +65,11 @@ function history(
 }
 
 describe("TeamRatingsInline", () => {
-  it("shows the latest ranks, a two-line trend, and links to the sheet", () => {
+  it("shows the latest ranks, a two-line trend, and links to the sheet", async () => {
     render(<TeamRatingsInline ratings={history()} teamSlug="montana" />);
+    // The chart loads in its own chunk after the stats render; the import can
+    // take over a second when the whole suite runs.
+    await screen.findAllByTestId("line", undefined, { timeout: 5000 });
     expect(
       screen.getByText("FCS computer ratings · 2026 Week 2"),
     ).toBeInTheDocument();

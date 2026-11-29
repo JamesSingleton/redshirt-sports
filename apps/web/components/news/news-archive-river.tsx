@@ -3,7 +3,8 @@ import Link from "next/link";
 import type { HomePost } from "@/components/home/home-page-content";
 import { ArchivePublishedTime } from "@/components/news/archive-published-time";
 import { RelativeTime } from "@/components/relative-time";
-import CustomImage, { IMAGE_SIZES } from "@/components/sanity-image";
+import CustomImage from "@/components/sanity-image";
+import { IMAGE_SIZES } from "@/lib/image-sizes";
 import { postArchiveKicker } from "@/lib/news-archive";
 
 function sportBadgeClass(sportSlug?: string | null): string {

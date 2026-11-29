@@ -5,37 +5,14 @@ import type {
   RankingHistoryPoint,
   RankingHistoryPoll,
 } from "@redshirt-sports/db/utils/school-ranking-history";
-import {
-  RANKING_HISTORY_CHART_DOMAIN_MAX,
-  RANKING_HISTORY_RV_CHART_VALUE,
-  rankingHistoryPointToChartValue,
-} from "@redshirt-sports/db/utils/school-ranking-history";
+import { rankingHistoryPointToChartValue } from "@redshirt-sports/db/utils/school-ranking-history";
 import { Badge } from "@redshirt-sports/ui/components/badge";
-import {
-  type ChartConfig,
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-} from "@redshirt-sports/ui/components/chart";
 import Link from "next/link";
-import { CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
 
-const chartConfig = {
-  rank: {
-    label: "Rank",
-    color: "var(--chart-1)",
-  },
-} satisfies ChartConfig;
+import { LazyPollRankSparkline } from "@/components/teams/lazy-team-charts";
+import type { PollRankRow } from "@/components/teams/team-charts";
 
-const Y_AXIS_TICKS = [1, 5, 10, 15, 20, 25, RANKING_HISTORY_RV_CHART_VALUE];
-
-type ChartRow = {
-  label: string;
-  rankValue: number | null;
-  displayRank: string;
-};
-
-function toChartRows(points: RankingHistoryPoint[]): ChartRow[] {
+function toChartRows(points: RankingHistoryPoint[]): PollRankRow[] {
   return points.map((point) => ({
     label: point.label,
     rankValue: rankingHistoryPointToChartValue(point),
@@ -97,56 +74,7 @@ export function TeamPollRankInline({
         </Link>
       </div>
       {chartData.length > 0 ? (
-        <ChartContainer
-          config={chartConfig}
-          className="aspect-auto h-28 w-full min-w-0"
-          initialDimension={{ width: 320, height: 112 }}
-        >
-          <LineChart
-            accessibilityLayer
-            data={chartData}
-            margin={{ top: 4, right: 8, left: 0, bottom: 0 }}
-          >
-            <CartesianGrid vertical={false} strokeDasharray="3 3" />
-            <XAxis
-              dataKey="label"
-              tickLine={false}
-              axisLine={false}
-              tickMargin={4}
-              minTickGap={24}
-              hide
-            />
-            <YAxis
-              reversed
-              domain={[1, RANKING_HISTORY_CHART_DOMAIN_MAX]}
-              ticks={Y_AXIS_TICKS}
-              tickLine={false}
-              axisLine={false}
-              width={28}
-              tickFormatter={(value) =>
-                value === RANKING_HISTORY_RV_CHART_VALUE ? "RV" : String(value)
-              }
-            />
-            <ChartTooltip
-              content={
-                <ChartTooltipContent
-                  labelFormatter={(_, payload) =>
-                    payload?.[0]?.payload?.label ?? ""
-                  }
-                  formatter={(_, __, item) => item.payload.displayRank}
-                />
-              }
-            />
-            <Line
-              type="monotone"
-              dataKey="rankValue"
-              stroke="var(--color-rank)"
-              strokeWidth={2}
-              dot={false}
-              connectNulls={false}
-            />
-          </LineChart>
-        </ChartContainer>
+        <LazyPollRankSparkline data={chartData} />
       ) : (
         <p className="text-sm text-muted-foreground">
           No ranking history published yet.

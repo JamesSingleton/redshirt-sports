@@ -1,28 +1,15 @@
 "use client";
 
 import type { TeamRatingsHistory } from "@redshirt-sports/db/ratings";
-import {
-  type ChartConfig,
-  ChartContainer,
-  ChartLegend,
-  ChartLegendContent,
-  ChartTooltip,
-  ChartTooltipContent,
-} from "@redshirt-sports/ui/components/chart";
 import Link from "next/link";
-import { CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
 
+import { LazyRatingsTrendChart } from "@/components/teams/lazy-team-charts";
 import {
   formatPoints,
   formatScore,
   formatSor,
   ratingsPaths,
 } from "@/lib/ratings/format";
-
-const chartConfig = {
-  sorRank: { label: "SOR rank", color: "var(--chart-1)" },
-  powerRank: { label: "Power rank", color: "var(--chart-2)" },
-} satisfies ChartConfig;
 
 function rank(value: number | null) {
   return value == null ? "—" : `#${value}`;
@@ -91,60 +78,7 @@ export function TeamRatingsInline({
         ))}
       </dl>
       {weeks.length > 1 ? (
-        <ChartContainer
-          config={chartConfig}
-          className="aspect-auto h-40 w-full min-w-0"
-          initialDimension={{ width: 480, height: 160 }}
-        >
-          <LineChart
-            accessibilityLayer
-            data={weeks}
-            margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
-          >
-            <CartesianGrid vertical={false} strokeDasharray="3 3" />
-            <XAxis
-              dataKey="label"
-              tickLine={false}
-              axisLine={false}
-              tickMargin={4}
-              minTickGap={24}
-              tickFormatter={(label: string) => label.replace("Week ", "W")}
-            />
-            <YAxis
-              reversed
-              interval={0}
-              domain={[1, teamCount]}
-              ticks={[1, 25, 50, 75, 100, teamCount].filter(
-                (tick, index, all) =>
-                  tick <= teamCount && all.indexOf(tick) === index,
-              )}
-              tickLine={false}
-              axisLine={false}
-              width={32}
-            />
-            <ChartTooltip
-              content={
-                <ChartTooltipContent
-                  formatter={(value, name) =>
-                    `${chartConfig[name as keyof typeof chartConfig].label} #${value}`
-                  }
-                />
-              }
-            />
-            <ChartLegend content={<ChartLegendContent />} />
-            {(["sorRank", "powerRank"] as const).map((key) => (
-              <Line
-                key={key}
-                type="monotone"
-                dataKey={key}
-                stroke={`var(--color-${key})`}
-                strokeWidth={2}
-                dot={false}
-                connectNulls
-              />
-            ))}
-          </LineChart>
-        </ChartContainer>
+        <LazyRatingsTrendChart weeks={weeks} teamCount={teamCount} />
       ) : null}
     </div>
   );

@@ -1,7 +1,8 @@
 import Link from "next/link";
 
-import CustomImage, { IMAGE_SIZES } from "@/components/sanity-image";
+import CustomImage from "@/components/sanity-image";
 import type { ArticleRelatedPost } from "@/lib/article-related";
+import { IMAGE_SIZES } from "@/lib/image-sizes";
 
 export function ArticleRelatedPosts({
   posts,
