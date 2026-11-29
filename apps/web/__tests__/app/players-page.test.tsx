@@ -57,7 +57,6 @@ vi.mock("@redshirt-sports/sanity/queries", () => ({
 vi.mock("@/components/sanity-image", () => ({
   __esModule: true,
   default: ({ alt }: { alt?: string }) => (
-    // biome-ignore lint/performance/noImgElement: a stand-in for the Sanity image
     <img alt={alt ?? ""} aria-hidden={alt === "" ? "true" : undefined} />
   ),
 }));

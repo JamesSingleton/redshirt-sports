@@ -11,7 +11,6 @@ type Check<T> = (value: T | undefined, context: ValidationContext) => Finding[];
 
 /** The slice of Sanity's per-type rule classes that house rules use. */
 type CustomRule<R> = {
-  // biome-ignore lint/suspicious/noExplicitAny: each rule class types its own value
   custom(fn: CustomValidator<any>): R;
   required(): R;
   error(message?: string): R;

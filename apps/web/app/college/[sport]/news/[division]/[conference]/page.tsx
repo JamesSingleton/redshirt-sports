@@ -69,7 +69,7 @@ export async function generateMetadata({
     conferenceName ?? conference,
     divisionLabel ?? division,
     sportTitle.data.title,
-    pageIndex > 1 ? pageIndex : 1,
+    pageIndex,
   );
 
   if (pageIndex && pageIndex > 1) {
