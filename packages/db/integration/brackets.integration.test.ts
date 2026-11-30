@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -16,13 +17,19 @@ import {
   setBracketGame,
   setBracketSlot,
 } from "../src/queries/brackets";
+import { FCS_FOOTBALL_DEFAULTS } from "../src/ratings/engine/config";
 import {
   bracketEditionsTable,
   bracketFormatsTable,
   bracketGamesTable,
   bracketSlotsTable,
+  divisionSportsTable,
+  divisionsTable,
   gamesTable,
   pollRankingsTable,
+  ratingPoolsTable,
+  ratingRunsTable,
+  ratingSnapshotsTable,
   SEASON_TYPE_CODES,
   seasonsTable,
 } from "../src/schema";
@@ -385,6 +392,89 @@ describe("bracket editions", () => {
       false,
       true,
     ]);
+  });
+
+  it("hides ratings from a pool that is not public yet", async () => {
+    const edition = await projection(1);
+    await fillField(edition, 1);
+    const [school] = fixture.schoolIds as [string];
+    const [division] = await db
+      .insert(divisionsTable)
+      .values({ name: "FCS", slug: "fcs" })
+      .returning();
+    const [divisionSport] = await db
+      .insert(divisionSportsTable)
+      .values({ sportId: fixture.sportId, divisionId: division!.id })
+      .returning();
+    const [pool] = await db
+      .insert(ratingPoolsTable)
+      .values({
+        divisionSportId: divisionSport!.id,
+        sportId: fixture.sportId,
+        slug: "fcs",
+        name: "FCS",
+        isActive: true,
+        isPublic: false,
+        membership: { type: "espn_group", groupId: "81" },
+        source: {
+          espnLeague: "football/college-football",
+          scoreboardGroups: "81",
+          regulationPeriods: 4,
+          ncaaPath: null,
+        },
+        schedule: { cadence: "weekly", freezeAfterHours: 10, windows: [] },
+        config: FCS_FOOTBALL_DEFAULTS,
+        methodVersion: 1,
+      })
+      .returning();
+    const [run] = await db
+      .insert(ratingRunsTable)
+      .values({
+        poolId: pool!.id,
+        seasonId,
+        weekId: fixture.weekIds[1]!,
+        methodVersion: 1,
+        params: FCS_FOOTBALL_DEFAULTS,
+        diagnostics: { unmappedMembers: [] },
+        checksum: randomUUID(),
+        gameCount: 10,
+        status: "published",
+        trigger: "cli",
+      })
+      .returning();
+    await db.insert(ratingSnapshotsTable).values({
+      runId: run!.id,
+      schoolId: school,
+      power: 9,
+      powerLow: 8,
+      powerHigh: 10,
+      powerRank: 1,
+      powerRankLow: 1,
+      powerRankHigh: 1,
+      strength: 1,
+      poolWins: 5,
+      poolLosses: 1,
+      poolTies: 0,
+      overallWins: 6,
+      overallLosses: 1,
+      overallTies: 0,
+      poolGames: 6,
+      tierRecords: [],
+      isProvisional: false,
+      explanation: { games: [], remaining: [], excluded: [] },
+    });
+
+    const hidden = await getBracketTeamStats(edition);
+    expect(hidden?.asOf.ratingsWeek).toBeNull();
+    expect(hidden?.teams[school]?.ratings).toBeNull();
+
+    await db
+      .update(ratingPoolsTable)
+      .set({ isPublic: true })
+      .where(eq(ratingPoolsTable.id, pool!.id));
+    const shown = await getBracketTeamStats(edition);
+    expect(shown?.asOf.ratingsWeek).toBe(2);
+    expect(shown?.teams[school]?.ratings).not.toBeNull();
   });
 
   it("returns empty stats for an empty field and null for a missing edition", async () => {

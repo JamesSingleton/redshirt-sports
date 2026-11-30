@@ -36,6 +36,7 @@ async function fetchDivisionFeed(sport: string, division: string) {
     sportTitle: sportInfo?.title,
     divisionName: (divisionInfo as DivisionDisplayMeta)?.displayName,
     posts: posts ?? [],
+    perspective,
   };
 }
 
@@ -44,10 +45,8 @@ export async function GET(
   { params }: { params: Promise<{ sport: string; division: string }> },
 ) {
   const { sport, division } = await params;
-  const { sportTitle, divisionName, posts } = await fetchDivisionFeed(
-    sport,
-    division,
-  );
+  const { sportTitle, divisionName, posts, perspective } =
+    await fetchDivisionFeed(sport, division);
 
   if (!sportTitle || !divisionName || !posts.length) {
     return rssNotFound();
@@ -61,5 +60,6 @@ export async function GET(
     description: `The latest ${divisionName} ${sportTitle} news, analysis, and features from ${process.env.NEXT_PUBLIC_APP_NAME}.`,
     pagePath: `/college/${sport}/news/${division}`,
     posts,
+    perspective,
   });
 }

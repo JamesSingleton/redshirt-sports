@@ -27,6 +27,10 @@ describe("safeRedirectPath", () => {
     "/\\evil.example",
     "javascript:alert(1)",
     "http://www.redshirtsports.com/downgrade",
+    // Same origin, but the path is protocol-relative once the router re-resolves it.
+    `${ORIGIN}//evil.example/phish`,
+    "/.//evil.example/phish",
+    `${ORIGIN}/\\evil.example`,
   ])("rejects off-site or non-http target %s", (value) => {
     expect(safeRedirectPath(value, ORIGIN)).toBeNull();
   });

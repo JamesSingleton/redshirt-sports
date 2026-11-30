@@ -24,7 +24,7 @@ async function fetchSportFeed(sport: string) {
       perspective,
     }),
   ]);
-  return { sportTitle: sportInfo?.title, posts: posts ?? [] };
+  return { sportTitle: sportInfo?.title, posts: posts ?? [], perspective };
 }
 
 export async function GET(
@@ -32,7 +32,7 @@ export async function GET(
   { params }: { params: Promise<{ sport: string }> },
 ) {
   const { sport } = await params;
-  const { sportTitle, posts } = await fetchSportFeed(sport);
+  const { sportTitle, posts, perspective } = await fetchSportFeed(sport);
 
   if (!sportTitle || !posts.length) {
     return rssNotFound();
@@ -43,5 +43,6 @@ export async function GET(
     description: `The latest college ${sportTitle} news, analysis, and features from ${process.env.NEXT_PUBLIC_APP_NAME}.`,
     pagePath: `/college/${sport}/news`,
     posts,
+    perspective,
   });
 }

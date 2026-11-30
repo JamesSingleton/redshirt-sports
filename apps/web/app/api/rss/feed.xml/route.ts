@@ -13,15 +13,17 @@ async function fetchPostsForFeed() {
     query: rssFeedQuery,
     perspective,
   });
-  return data ?? [];
+  return { posts: data ?? [], perspective };
 }
 
 export async function GET() {
+  const { posts, perspective } = await fetchPostsForFeed();
   return createRssResponse({
     feed: getSiteFeed(),
     description:
       "Redshirt Sports covers college football and basketball at every level, from FBS to Division III, with our own Top 25, previews, recaps and projections.",
     pagePath: "/college/news",
-    posts: await fetchPostsForFeed(),
+    posts,
+    perspective,
   });
 }

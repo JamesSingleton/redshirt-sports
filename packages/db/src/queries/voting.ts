@@ -804,7 +804,11 @@ export type PollVoterBallotStats = {
   voterSince: Date | null;
 };
 
-/** Season ballot counts, plus every ballot submitted on this poll and the first one. */
+/**
+ * Season ballot counts, plus every ballot submitted on this poll and the first
+ * one. Counts only weeks with published rankings: the voters page is public,
+ * and an open week's count would show who has voted before publish.
+ */
 export async function getPollVoterBallotStatsForSeason({
   pollId,
   year,
@@ -825,7 +829,13 @@ export async function getPollVoterBallotStatsForSeason({
         eq(weeksTable.seasonTypeId, seasonTypesTable.id),
       )
       .innerJoin(seasonsTable, eq(seasonTypesTable.seasonId, seasonsTable.id))
-      .where(and(eq(ballotsTable.pollId, pollId), eq(seasonsTable.year, year)))
+      .where(
+        and(
+          eq(ballotsTable.pollId, pollId),
+          eq(seasonsTable.year, year),
+          hasRankingsFor(ballotsTable.pollId, ballotsTable.weekId),
+        ),
+      )
       .groupBy(ballotsTable.userId),
     db
       .select({
@@ -834,7 +844,12 @@ export async function getPollVoterBallotStatsForSeason({
         voterSince: sql<Date>`min(${ballotsTable.submittedAt})`,
       })
       .from(ballotsTable)
-      .where(eq(ballotsTable.pollId, pollId))
+      .where(
+        and(
+          eq(ballotsTable.pollId, pollId),
+          hasRankingsFor(ballotsTable.pollId, ballotsTable.weekId),
+        ),
+      )
       .groupBy(ballotsTable.userId),
   ]);
 

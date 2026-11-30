@@ -1,3 +1,9 @@
+/**
+ * Highest page a listing will request. Far past any real archive; it bounds
+ * the slice offset and the number of distinct cache entries a caller can create.
+ */
+export const MAX_PAGE_INDEX = 500;
+
 export function validatePageIndex(page: string | string[] | undefined): number {
   if (!page) return 1;
 
@@ -5,5 +11,5 @@ export function validatePageIndex(page: string | string[] | undefined): number {
   const parsed = parseInt(pageStr ?? "1", 10);
   if (Number.isNaN(parsed) || parsed < 1) return 1;
 
-  return parsed;
+  return Math.min(parsed, MAX_PAGE_INDEX);
 }

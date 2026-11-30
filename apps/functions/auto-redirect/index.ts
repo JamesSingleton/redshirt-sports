@@ -1,18 +1,7 @@
 import { createClient } from "@sanity/client";
 import { documentEventHandler } from "@sanity/functions";
 
-function toPublicPath(documentType: string, slug: string): string {
-  const segment = slug.replace(/^\//, "");
-
-  switch (documentType) {
-    case "author":
-      return `/people/${segment}`;
-    case "school":
-      return `/college/teams/${segment}`;
-    default:
-      return slug.startsWith("/") ? slug : `/${segment}`;
-  }
-}
+import { toPublicPath } from "./public-path";
 
 export const handler = documentEventHandler(async ({ context, event }) => {
   const client = createClient({

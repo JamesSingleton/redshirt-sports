@@ -15,6 +15,8 @@ import { draftAwareSearchParamsPage } from "@/lib/draft-cache";
 import { getPageMetadata } from "@/lib/global-seo-settings";
 import { searchPageMetaDescription } from "@/lib/page-meta-descriptions";
 import { sanityFetchPage } from "@/lib/sanity-fetch";
+import { normalizeSearchTerm } from "@/utils/search-term";
+import { validatePageIndex } from "@/utils/validate-page-index";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { perspective } = await getDynamicFetchOptions();
@@ -38,11 +40,9 @@ export default function Page({
     searchParams,
     null,
     async (resolved, options) => {
-      const { q: query, page } = resolved;
-      const pageIndex = page !== undefined ? Number.parseInt(page, 10) : 1;
       return cachedRenderSearchPage({
-        query,
-        pageIndex,
+        query: normalizeSearchTerm(resolved.q),
+        pageIndex: validatePageIndex(resolved.page),
         perspective: options.perspective,
         stega: options.stega,
       });

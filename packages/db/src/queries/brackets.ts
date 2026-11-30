@@ -865,6 +865,9 @@ export async function getBracketTeamStats(
         and(
           eq(ratingPoolsTable.sportId, edition.sportId),
           eq(ratingPoolsTable.slug, edition.divisionSlug),
+          // A private pool can hold published runs while it is backfilled;
+          // the public ratings reads hide it, so the bracket panel must too.
+          eq(ratingPoolsTable.isPublic, true),
           eq(ratingRunsTable.seasonId, edition.seasonId),
           eq(ratingRunsTable.status, "published"),
           weekFilter,

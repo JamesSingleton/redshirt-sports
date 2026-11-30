@@ -1,5 +1,6 @@
 import { escapeHTML } from "@portabletext/to-html";
 import { urlForJpeg } from "@redshirt-sports/sanity/client";
+import type { DynamicFetchOptions } from "@redshirt-sports/sanity/live";
 import type { RssFeedQueryResult } from "@redshirt-sports/sanity/types";
 import { Feed } from "feed";
 import { NextResponse } from "next/server";
@@ -50,11 +51,14 @@ export function createRssResponse({
   description,
   pagePath,
   posts,
+  perspective,
 }: {
   feed: RssFeedLink;
   description: string;
   pagePath: string;
   posts: FeedPost[];
+  /** The perspective `posts` were read with; only published feeds may be shared-cached. */
+  perspective: DynamicFetchOptions["perspective"];
 }) {
   const baseUrl = getBaseUrl();
   const appName = process.env.NEXT_PUBLIC_APP_NAME;
@@ -104,7 +108,12 @@ export function createRssResponse({
   return new NextResponse(feed.rss2(), {
     headers: {
       "Content-Type": "application/rss+xml; charset=utf-8",
-      "Cache-Control": "public, s-maxage=300, stale-while-revalidate=3600",
+      // A draft-mode feed holds unpublished edits. Next only forces it private
+      // on prerendered routes, so a dynamic feed must say so itself.
+      "Cache-Control":
+        perspective === "published"
+          ? "public, s-maxage=300, stale-while-revalidate=3600"
+          : "private, no-store",
     },
   });
 }

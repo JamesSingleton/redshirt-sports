@@ -6,6 +6,8 @@ import {
   parseStoryTypeParam,
   postArchiveKicker,
 } from "@/lib/news-archive";
+import { MAX_SEARCH_LENGTH } from "@/utils/search-term";
+import { MAX_PAGE_INDEX } from "@/utils/validate-page-index";
 
 describe("parseNewsArchiveFilters", () => {
   it("parses paging, search, type, and sort", () => {
@@ -70,5 +72,32 @@ describe("formatArchivePublishedAt", () => {
     expect(formatArchivePublishedAt("2025-12-01T12:00:00Z", now)).toBe(
       "12/1/2025",
     );
+  });
+});
+
+describe("parseNewsArchiveFilters with untrusted params", () => {
+  it("takes the first value of a repeated param instead of throwing", () => {
+    expect(
+      parseNewsArchiveFilters({
+        q: ["texas", "ohio"],
+        type: ["News", "Feature"],
+        page: ["2", "9"],
+        sort: ["oldest", "newest"],
+      }),
+    ).toEqual({
+      search: "texas",
+      storyType: "news",
+      pageIndex: 2,
+      sort: "oldest",
+    });
+  });
+
+  it("bounds the search term and page", () => {
+    const filters = parseNewsArchiveFilters({
+      q: "x".repeat(500),
+      page: "999999999",
+    });
+    expect(filters.search).toHaveLength(MAX_SEARCH_LENGTH);
+    expect(filters.pageIndex).toBe(MAX_PAGE_INDEX);
   });
 });
