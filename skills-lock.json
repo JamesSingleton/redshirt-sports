@@ -40,8 +40,8 @@
       "source": "sanity-io/agent-toolkit",
       "sourceType": "github",
       "skillPath": "skills/sanity-best-practices/SKILL.md",
-      "computedHash": "06737075960b17b1bb53d332b6b7e6d4ee626627d60effd910262f5e19a268c2",
-      "commit": "2cf463430d81b1a282d886dc188690c82b48c3be"
+      "computedHash": "b338dd56d63c28294ea14166da126ed690c0d8d4e78aa064b1e9346b70f0a3f7",
+      "commit": "652409036ae37d4503a637a4acbec90838dab7f6"
     },
     "sanity-live-cache-components": {
       "source": "sanity-io/next-sanity",
