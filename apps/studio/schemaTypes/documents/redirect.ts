@@ -7,6 +7,9 @@ const pathRule = (value: SlugValue | undefined) => {
   const path = value?.current;
   if (!path) return "Add a path.";
   if (!path.startsWith("/")) return "The path must start with /.";
+  // "//host" (or "/\host") sends readers to another site.
+  if (/^\/[/\\]/.test(path) || path.includes("\\"))
+    return "Use a path on this site: one leading / and no \\.";
   if (/\s/.test(path)) return "Paths can't contain spaces.";
   if (path.length > 1 && path.endsWith("/")) return "Remove the trailing /.";
   return true;
@@ -28,6 +31,13 @@ export const redirect = defineType({
       description: "The old path, e.g. /old-headline.",
       validation: (rule) => [
         rule.required().custom(pathRule),
+        // The site reads a source as a route pattern, so "/:path*" would
+        // redirect every page. Only plain paths are allowed.
+        rule.custom((value: SlugValue | undefined) =>
+          value?.current && /[:*?+(){}]/.test(value.current)
+            ? "Use a plain path: no : * ? + ( ) { }."
+            : true,
+        ),
         rule.custom(async (value: SlugValue | undefined, context) => {
           if (!value?.current) return true;
           const id = context.document?._id?.replace(/^drafts\./, "") ?? "";

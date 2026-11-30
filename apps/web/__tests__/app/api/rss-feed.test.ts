@@ -46,6 +46,7 @@ describe("GET /api/rss/feed.xml", () => {
       description: expect.stringContaining("college football and basketball"),
       pagePath: "/college/news",
       posts,
+      perspective: "published",
     });
   });
 

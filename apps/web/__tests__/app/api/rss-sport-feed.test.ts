@@ -84,6 +84,7 @@ describe("GET /api/rss/[sport]/feed.xml", () => {
         "The latest college Football news, analysis, and features from Redshirt Sports.",
       pagePath: "/college/football/news",
       posts,
+      perspective: "published",
     });
   });
 

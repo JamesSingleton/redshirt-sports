@@ -19,7 +19,10 @@ vi.mock("@/lib/get-base-url", () => ({
 
 import { createRssResponse, rssNotFound } from "@/lib/rss-feed";
 
-async function render(posts = [makeFeedPost()]) {
+async function render(
+  posts = [makeFeedPost()],
+  perspective: "published" | "drafts" = "published",
+) {
   const res = createRssResponse({
     feed: {
       path: "/api/rss/football/fcs/feed.xml",
@@ -28,6 +31,7 @@ async function render(posts = [makeFeedPost()]) {
     description: "FCS coverage",
     pagePath: "/college/football/news/fcs",
     posts,
+    perspective,
   });
   return { res, body: await res.text() };
 }
@@ -52,6 +56,12 @@ describe("createRssResponse", () => {
     expect(body).toContain(
       'href="https://redshirtsports.com/api/rss/football/fcs/feed.xml" rel="self"',
     );
+  });
+
+  it("never lets a shared cache store a draft-mode feed", async () => {
+    const { res } = await render([makeFeedPost()], "drafts");
+
+    expect(res.headers.get("Cache-Control")).toBe("private, no-store");
   });
 
   it("uses the Sanity document ID as a non-permalink guid", async () => {

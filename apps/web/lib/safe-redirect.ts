@@ -17,6 +17,9 @@ export function safeRedirectPath(
   }
 
   if (target.origin !== origin) return null;
+  // "https://site//evil.example" passes the origin check, but its path
+  // "//evil.example" is protocol-relative when the router resolves it again.
+  if (target.pathname.startsWith("//")) return null;
 
   return `${target.pathname}${target.search}${target.hash}`;
 }

@@ -91,6 +91,7 @@ describe("GET /api/rss/[sport]/[division]/feed.xml", () => {
         "The latest FBS Football news, analysis, and features from Redshirt Sports.",
       pagePath: "/college/football/news/fbs",
       posts,
+      perspective: "published",
     });
   });
 

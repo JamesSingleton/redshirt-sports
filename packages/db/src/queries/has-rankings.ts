@@ -1,7 +1,6 @@
-import { and, eq, exists, sql } from "drizzle-orm";
+import { type AnyColumn, and, eq, exists, sql } from "drizzle-orm";
 
 import { primaryDb as db } from "../client";
-import type { pollsTable, weeksTable } from "../schema";
 import { pollRankingsTable } from "../schema";
 
 /**
@@ -10,10 +9,7 @@ import { pollRankingsTable } from "../schema";
  * keep the ones with rankings instead of joining and de-duplicating every
  * ranking row (~30 per week).
  */
-export function hasRankingsFor(
-  pollId: typeof pollsTable.id,
-  weekId: typeof weeksTable.id,
-) {
+export function hasRankingsFor(pollId: AnyColumn, weekId: AnyColumn) {
   return exists(
     db
       .select({ one: sql`1` })

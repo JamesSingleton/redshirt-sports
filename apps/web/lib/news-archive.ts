@@ -3,12 +3,19 @@ import { differenceInDays, format, parseISO } from "date-fns";
 
 import type { HomePost } from "@/components/home/home-page-content";
 import { formatRelativeTime } from "@/lib/format-relative-time";
+import { normalizeSearchTerm } from "@/utils/search-term";
+import { validatePageIndex } from "@/utils/validate-page-index";
 
 export type NewsArchiveSearchParams = {
   page?: string;
   type?: string;
   sort?: string;
   q?: string;
+};
+
+/** What the URL can actually hold: a repeated param (`?q=a&q=b`) is an array. */
+type RawNewsArchiveSearchParams = {
+  [K in keyof NewsArchiveSearchParams]?: string | string[];
 };
 
 export type ArchiveSort = "newest" | "oldest";
@@ -24,8 +31,12 @@ export const STORY_TYPE_OPTIONS = STORY_TYPES.map((type) => ({
  * links made before the filter used formats, the label ("Game Recap").
  * Unknown values filter nothing.
  */
-export function parseStoryTypeParam(value: string | undefined): string {
-  const wanted = (value ?? "").trim().toLowerCase();
+export function parseStoryTypeParam(
+  value: string | string[] | undefined,
+): string {
+  const wanted = (Array.isArray(value) ? value[0] : (value ?? ""))
+    ?.trim()
+    .toLowerCase();
   if (!wanted) return "";
   const match = STORY_TYPES.find(
     (type) => type.value === wanted || type.title.toLowerCase() === wanted,
@@ -34,20 +45,20 @@ export function parseStoryTypeParam(value: string | undefined): string {
 }
 
 export function parseNewsArchiveFilters(
-  searchParams: NewsArchiveSearchParams,
+  searchParams: RawNewsArchiveSearchParams,
 ): {
   pageIndex: number;
   search: string;
   storyType: string;
   sort: ArchiveSort;
 } {
-  const pageIndex = Math.max(
-    1,
-    Number.parseInt(searchParams.page ?? "1", 10) || 1,
-  );
-  const search = (searchParams.q ?? "").trim();
+  const pageIndex = validatePageIndex(searchParams.page);
+  const search = normalizeSearchTerm(searchParams.q);
   const storyType = parseStoryTypeParam(searchParams.type);
-  const sort = searchParams.sort === "oldest" ? "oldest" : "newest";
+  const sortParam = Array.isArray(searchParams.sort)
+    ? searchParams.sort[0]
+    : searchParams.sort;
+  const sort = sortParam === "oldest" ? "oldest" : "newest";
 
   return { pageIndex, search, storyType, sort };
 }

@@ -1,4 +1,4 @@
-import { validatePageIndex } from "@/utils/validate-page-index";
+import { MAX_PAGE_INDEX, validatePageIndex } from "@/utils/validate-page-index";
 
 describe("validatePageIndex", () => {
   it("returns 1 when page is undefined", () => {
@@ -28,5 +28,9 @@ describe("validatePageIndex", () => {
   it("returns 1 for zero or negative numbers", () => {
     expect(validatePageIndex("0")).toBe(1);
     expect(validatePageIndex("-2")).toBe(1);
+  });
+
+  it("caps very large page numbers", () => {
+    expect(validatePageIndex("999999999")).toBe(MAX_PAGE_INDEX);
   });
 });
