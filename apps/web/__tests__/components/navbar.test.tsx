@@ -26,9 +26,6 @@ vi.mock("@/components/navbar-client", () => ({
     mockNavbarClient(props);
     return <nav data-testid="navbar-client">Client navbar</nav>;
   },
-  NavbarSkeletonResponsive: () => (
-    <div data-testid="navbar-skeleton-responsive">Skeleton</div>
-  ),
 }));
 
 vi.mock("@/components/logo", () => ({

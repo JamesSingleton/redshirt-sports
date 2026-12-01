@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 
 import { sportHubBlurb } from "@/components/chrome/sport-mega-panel";
 import {
+  headerBreakpoints,
   NavbarClient,
   NavMenuContent,
   navItemHasPanel,
@@ -23,17 +24,12 @@ import {
   teamsLink,
 } from "../helpers/nav-fixtures";
 
-const { mockUseIsMobile, mockUsePathname } = vi.hoisted(() => ({
-  mockUseIsMobile: vi.fn(),
+const { mockUsePathname } = vi.hoisted(() => ({
   mockUsePathname: vi.fn(() => "/"),
 }));
 
 vi.mock("next/navigation", () => ({
   usePathname: mockUsePathname,
-}));
-
-vi.mock("@/hooks/use-is-mobile", () => ({
-  useIsMobile: mockUseIsMobile,
 }));
 
 vi.mock("next/link", () => ({
@@ -122,16 +118,37 @@ describe("NavbarClient", () => {
     mockUsePathname.mockReturnValue("/");
   });
 
-  it("renders the responsive skeleton while mobile state is unknown", () => {
-    mockUseIsMobile.mockReturnValue(null);
-    const { container } = renderNav();
-    expect(container.querySelectorAll(".animate-pulse").length).toBeGreaterThan(
-      2,
+  it("pairs every hidden control with one shown at the same width", () => {
+    // "lg:hidden" pairs with "hidden lg:flex": same breakpoint, opposite state.
+    const shownFrom = (cls: string) => cls.match(/\b(\w+):flex\b/)?.[1];
+    const hiddenFrom = (cls: string) => cls.match(/\b(\w+):hidden\b/)?.[1];
+    expect(hiddenFrom(headerBreakpoints.menuButton)).toBe(
+      shownFrom(headerBreakpoints.desktopNav),
     );
+    expect(headerBreakpoints.desktopNav).toMatch(/^hidden /);
+    expect(hiddenFrom(headerBreakpoints.searchButton)).toBe(
+      shownFrom(headerBreakpoints.searchField),
+    );
+    expect(headerBreakpoints.searchField).toMatch(/^hidden /);
+
+    const { container } = renderNav();
+    expect(screen.getByRole("button", { name: "Open menu" })).toHaveClass(
+      headerBreakpoints.menuButton,
+    );
+    expect(
+      screen.getByRole("navigation", { name: "Site" }).parentElement,
+    ).toHaveClass(...headerBreakpoints.desktopNav.split(" "));
+    expect(screen.getByRole("button", { name: "Search" })).toHaveClass(
+      headerBreakpoints.searchButton,
+    );
+    // Rendered on the server for every width, so nothing swaps in later.
+    expect(container.querySelector(".animate-pulse")).toBeNull();
+    expect(
+      screen.getAllByRole("button", { name: "Toggle theme" }),
+    ).toHaveLength(1);
   });
 
   it("renders desktop triggers and links in editor order", () => {
-    mockUseIsMobile.mockReturnValue(false);
     renderNav();
 
     const nav = screen.getByRole("navigation", { name: "Site" });
@@ -168,7 +185,6 @@ describe("NavbarClient", () => {
   }
 
   it("opens a sport menu with the hub card, polls, and division pills", async () => {
-    mockUseIsMobile.mockReturnValue(false);
     renderNav();
 
     const menu = await openMenu("College Football");
@@ -191,7 +207,6 @@ describe("NavbarClient", () => {
   });
 
   it("shows only the hub card for a sport without polls or divisions", async () => {
-    mockUseIsMobile.mockReturnValue(false);
     renderNav();
 
     const menu = await openMenu("WBB Hoops");
@@ -204,7 +219,6 @@ describe("NavbarClient", () => {
   });
 
   it("opens the rankings menu grouped by sport", async () => {
-    mockUseIsMobile.mockReturnValue(false);
     renderNav();
 
     const menu = await openMenu("Rankings");
@@ -219,7 +233,6 @@ describe("NavbarClient", () => {
   });
 
   it("uses a narrow rankings menu for a single sport", async () => {
-    mockUseIsMobile.mockReturnValue(false);
     renderNav([singleSportRankingsMenu]);
 
     const menu = await openMenu("Polls");
@@ -230,7 +243,6 @@ describe("NavbarClient", () => {
   });
 
   it("adds editor links to each sport's rankings section", async () => {
-    mockUseIsMobile.mockReturnValue(false);
     renderNav([linksRankingsMenu]);
 
     const menu = await openMenu("Rankings");
@@ -279,7 +291,6 @@ describe("NavbarClient", () => {
   });
 
   it("opens a link column with descriptions and new-tab links", async () => {
-    mockUseIsMobile.mockReturnValue(false);
     renderNav();
 
     const menu = await openMenu("About");
@@ -292,7 +303,6 @@ describe("NavbarClient", () => {
   });
 
   it("uses a single-column dropdown for short link columns", async () => {
-    mockUseIsMobile.mockReturnValue(false);
     renderNav([
       {
         ...aboutColumn,
@@ -307,7 +317,6 @@ describe("NavbarClient", () => {
   });
 
   it("lists every link in a short column", async () => {
-    mockUseIsMobile.mockReturnValue(false);
     renderNav([{ ...aboutColumn, _key: "col-short", title: "Short" }] as never);
 
     const short = await openMenu("Short");
@@ -315,7 +324,6 @@ describe("NavbarClient", () => {
   });
 
   it("renders every item in the mobile sheet", async () => {
-    mockUseIsMobile.mockReturnValue(true);
     const user = userEvent.setup();
     renderNav();
 
@@ -355,7 +363,6 @@ describe("NavbarClient", () => {
   });
 
   it("omits the sport name in a single-sport mobile rankings menu", async () => {
-    mockUseIsMobile.mockReturnValue(true);
     const user = userEvent.setup();
     renderNav([singleSportRankingsMenu, shopLink]);
 
@@ -368,7 +375,6 @@ describe("NavbarClient", () => {
   });
 
   it("lists rankings menu links in the mobile sheet", async () => {
-    mockUseIsMobile.mockReturnValue(true);
     const user = userEvent.setup();
     renderNav([linksRankingsMenu]);
 
@@ -391,13 +397,11 @@ describe("NavbarClient", () => {
   });
 
   it("shows the mobile search control when the menu is closed", () => {
-    mockUseIsMobile.mockReturnValue(true);
     renderNav();
     expect(screen.getByRole("button", { name: "Search" })).toBeInTheDocument();
   });
 
   it("uses site title when site brand is missing", () => {
-    mockUseIsMobile.mockReturnValue(false);
     render(
       <NavbarClient
         items={navItems}
@@ -408,13 +412,11 @@ describe("NavbarClient", () => {
   });
 
   it("falls back to the default brand label when settings are sparse", () => {
-    mockUseIsMobile.mockReturnValue(false);
     render(<NavbarClient items={navItems} settingsData={{} as never} />);
     expect(screen.getByText("Redshirt Sports")).toBeInTheDocument();
   });
 
   it("closes the mobile sheet when the pathname changes", async () => {
-    mockUseIsMobile.mockReturnValue(true);
     const user = userEvent.setup();
     const { rerender } = renderNav();
 
