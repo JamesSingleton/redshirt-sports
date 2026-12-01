@@ -356,10 +356,25 @@ export async function mergePlayers(input: {
       set position = coalesce(s.position, l.position),
           height_in = coalesce(s.height_in, l.height_in),
           weight_lb = coalesce(s.weight_lb, l.weight_lb),
+          jersey_number = coalesce(s.jersey_number, l.jersey_number),
           updated_at = now()
       from public.player_sports l
       where s.player_id = ${survivorId} and l.player_id = ${loserId}
         and l.sport_id = s.sport_id
+    `);
+    // Shared sports: the loser's film joins the survivor's, minus links the
+    // survivor already has. The cap isn't applied: an editor trims later.
+    await tx.execute(sql`
+      update public.player_film f
+      set player_sport_id = s.id, updated_at = now()
+      from public.player_sports l
+      join public.player_sports s
+        on s.player_id = ${survivorId} and s.sport_id = l.sport_id
+      where l.player_id = ${loserId} and f.player_sport_id = l.id
+        and not exists (
+          select 1 from public.player_film d
+          where d.player_sport_id = s.id and d.url = f.url
+        )
     `);
     await tx.execute(sql`
       update public.players s

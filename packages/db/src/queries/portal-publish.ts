@@ -104,6 +104,14 @@ const playerDocSql = sql.raw(`jsonb_strip_nulls(jsonb_build_object(
     select jsonb_agg(jsonb_build_object(
       'sportId', ps.sport_id, 'sportSlug', sp.slug,
       'position', ps.position, 'heightIn', ps.height_in, 'weightLb', ps.weight_lb,
+      'jerseyNumber', ps.jersey_number,
+      'film', coalesce((
+        select jsonb_agg(jsonb_build_object(
+          'id', f.id, 'url', f.url, 'site', f.site, 'title', f.title,
+          'kind', f.kind, 'postedOn', f.posted_on
+        ) order by f.posted_on desc nulls last, f.id desc)
+        from public.player_film f where f.player_sport_id = ps.id
+      ), '[]'::jsonb),
       'enrollments', coalesce((
         select jsonb_agg(jsonb_build_object(
           'schoolId', en.school_id, 'schoolName', en.school_name,
@@ -133,7 +141,8 @@ const playerDocSql = sql.raw(`jsonb_strip_nulls(jsonb_build_object(
           'offers', coalesce((
             select jsonb_agg(jsonb_build_object(
               'eventId', e.id, 'occurredAt', e.occurred_at,
-              'schoolId', e.school_id, 'schoolName', e.school_name
+              'schoolId', e.school_id, 'schoolName', e.school_name,
+              'recruiterName', e.recruiter_name
             ) order by e.occurred_at, e.id)
             from public.recruitment_events e
             where e.recruitment_id = r.id and e.voided_at is null and e.type = 'offered'
@@ -141,7 +150,8 @@ const playerDocSql = sql.raw(`jsonb_strip_nulls(jsonb_build_object(
           'interest', coalesce((
             select jsonb_agg(jsonb_build_object(
               'eventId', e.id, 'type', e.type, 'occurredAt', e.occurred_at,
-              'schoolId', e.school_id, 'schoolName', e.school_name
+              'schoolId', e.school_id, 'schoolName', e.school_name,
+              'recruiterName', e.recruiter_name, 'visitType', e.visit_type
             ) order by e.occurred_at, e.id)
             from public.recruitment_events e
             where e.recruitment_id = r.id and e.voided_at is null

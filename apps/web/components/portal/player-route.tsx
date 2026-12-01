@@ -7,11 +7,19 @@ import { notFound, permanentRedirect } from "next/navigation";
 import type { HomePost } from "@/components/home/home-page-content";
 import { LiveAdSlot } from "@/components/live-ad-slot";
 import {
+  playerFullName,
   playerPageDescription,
   playerPageTitle,
+  playerSubpagePath,
   sportsByActivity,
 } from "@/components/portal/player-format";
 import { PlayerProfile } from "@/components/portal/player-profile";
+import {
+  PlayerSchoolsPage,
+  type PlayerSubpage,
+  PlayerVisitsPage,
+  subpageHasRows,
+} from "@/components/portal/player-subpages";
 import { getPageMetadata } from "@/lib/global-seo-settings";
 import {
   getCachedPortalCycles,
@@ -107,5 +115,61 @@ export async function PlayerRoute({ params }: { params: PlayerParams }) {
         />
       }
     />
+  );
+}
+
+const SUBPAGE_TITLES: Record<PlayerSubpage, string> = {
+  schools: "Schools & Offers",
+  visits: "Visits",
+};
+
+export async function playerSubpageMetadata(
+  params: PlayerParams,
+  page: PlayerSubpage,
+): Promise<Metadata> {
+  if (!portalIsPublic()) return {};
+  const { slugId } = await params;
+  const resolved = await resolvePlayer(slugId);
+  if (resolved?.page.kind !== "player") return {};
+  const { data } = resolved.page;
+  const name = playerFullName(data.doc);
+  return getPageMetadata({
+    title: `${name} ${SUBPAGE_TITLES[page]}`,
+    description:
+      page === "schools"
+        ? `Every school reported to have offered, contacted, or hosted ${name}.`
+        : `Every official, unofficial, and coach visit reported for ${name}.`,
+    slug: playerSubpagePath(data.doc, page),
+    noIndex: !data.indexable || !subpageHasRows(data, page),
+  });
+}
+
+/**
+ * `/players/<slug>-<id>/schools` and `/visits`: the same checks as the
+ * profile, keeping the suffix on a redirect. A page with nothing to list 404s.
+ */
+export async function PlayerSubpageRoute({
+  params,
+  page,
+}: {
+  params: PlayerParams;
+  page: PlayerSubpage;
+}) {
+  const { slugId } = await params;
+  const resolved = await resolvePlayer(slugId);
+  if (!resolved) notFound();
+  const { parsed, page: published } = resolved;
+  if (published.kind === "redirect") {
+    permanentRedirect(playerSubpagePath(published, page));
+  }
+  const { data } = published;
+  if (parsed.slug !== data.doc.slug) {
+    permanentRedirect(playerSubpagePath(data.doc, page));
+  }
+  if (!subpageHasRows(data, page)) notFound();
+  return page === "schools" ? (
+    <PlayerSchoolsPage data={data} />
+  ) : (
+    <PlayerVisitsPage data={data} />
   );
 }

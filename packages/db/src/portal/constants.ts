@@ -28,6 +28,7 @@ export const RECRUITMENT_EVENT_TYPES = [
   "contacted",
   "visit_scheduled",
   "visited",
+  "coach_visit",
   "committed",
   "decommitted",
   "signed",
@@ -42,6 +43,7 @@ export const SCHOOL_EVENT_TYPES = [
   "contacted",
   "visit_scheduled",
   "visited",
+  "coach_visit",
   "committed",
   "decommitted",
   "signed",
@@ -58,8 +60,29 @@ export const INTEREST_EVENT_TYPES = [
   "contacted",
   "visit_scheduled",
   "visited",
+  "coach_visit",
 ] as const satisfies readonly RecruitmentEventType[];
 export type InterestEventType = (typeof INTEREST_EVENT_TYPES)[number];
+
+/** The player visiting a campus, planned or made. A coach visiting them is `coach_visit`. */
+export const VISIT_EVENT_TYPES = [
+  "visit_scheduled",
+  "visited",
+] as const satisfies readonly RecruitmentEventType[];
+
+export const VISIT_TYPES = ["official", "unofficial"] as const;
+export type VisitType = (typeof VISIT_TYPES)[number];
+
+export const VISIT_TYPE_LABELS: Record<VisitType, string> = {
+  official: "Official",
+  unofficial: "Unofficial",
+};
+
+export function isVisitEventType(
+  type: string,
+): type is (typeof VISIT_EVENT_TYPES)[number] {
+  return (VISIT_EVENT_TYPES as readonly string[]).includes(type);
+}
 
 export function isInterestEventType(type: string): type is InterestEventType {
   return (INTEREST_EVENT_TYPES as readonly string[]).includes(type);
@@ -190,3 +213,40 @@ export const PLAYER_ID_PROVIDER_LABELS: Record<PlayerIdProvider, string> = {
   espn: "ESPN",
   ncaa: "NCAA stats",
 };
+
+/** What a film link is. Shown as a pill on the player page. */
+export const FILM_KINDS = ["highlights", "game", "interview", "other"] as const;
+export type FilmKind = (typeof FILM_KINDS)[number];
+
+export const FILM_KIND_LABELS: Record<FilmKind, string> = {
+  highlights: "Highlights",
+  game: "Full game",
+  interview: "Interview",
+  other: "Video",
+};
+
+/**
+ * Sites we link film on. We link out and never embed or host it, so a host
+ * outside this list is refused rather than shown as a bare link.
+ */
+export const FILM_SITES = [
+  "hudl",
+  "youtube",
+  "x",
+  "instagram",
+  "maxpreps",
+  "vimeo",
+] as const;
+export type FilmSite = (typeof FILM_SITES)[number];
+
+export const FILM_SITE_LABELS: Record<FilmSite, string> = {
+  hudl: "Hudl",
+  youtube: "YouTube",
+  x: "X",
+  instagram: "Instagram",
+  maxpreps: "MaxPreps",
+  vimeo: "Vimeo",
+};
+
+/** Most film links one player keeps in one sport. */
+export const MAX_FILM_PER_SPORT = 12;

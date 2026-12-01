@@ -9,15 +9,21 @@ import {
 } from "@redshirt-sports/clients/espn";
 import {
   EVENT_SOURCE_TYPES,
+  FILM_KINDS,
+  isInterestEventType,
+  isVisitEventType,
   PLAYER_CLASS_CODES,
   PLAYER_ID_PROVIDERS,
   PLAYER_SUBMISSION_STATUSES,
+  parseFilmUrl,
   parsePlayerExternalId,
   RECRUITMENT_EVENT_TYPES,
   rankDuplicates,
+  VISIT_TYPES,
 } from "@redshirt-sports/db/portal";
 import {
   addPlayerExternalId,
+  addPlayerFilm,
   createPortalPlayer,
   dismissDuplicate,
   expirePendingPortalPushes,
@@ -40,6 +46,7 @@ import {
   recordRecruitmentEvent,
   recordRecruitmentEvents,
   removePlayerExternalId,
+  removePlayerFilm,
   resolvePortalActor,
   reviewPlayerSubmission,
   searchPortalSchools,
@@ -83,18 +90,22 @@ const schoolSchema = z
     message: "Pick a school, or type its name if it isn't listed.",
   });
 
-const sourceSchema = z.object({
-  sourceType: z.enum(EVENT_SOURCE_TYPES).optional().nullable(),
-  sourceUrl: z
+/** An optional https link; blank means none. */
+const httpsUrl = (max: number, label: string) =>
+  z
     .string()
     .trim()
-    .max(500)
+    .max(max)
     .optional()
     .nullable()
     .transform((value) => value || null)
     .refine((value) => value === null || /^https:\/\/\S+$/.test(value), {
-      message: "Source link must start with https://",
-    }),
+      message: `${label} must start with https://`,
+    });
+
+const sourceSchema = z.object({
+  sourceType: z.enum(EVENT_SOURCE_TYPES).optional().nullable(),
+  sourceUrl: httpsUrl(500, "Source link"),
   sourceNote: optionalText(500),
 });
 
@@ -116,6 +127,33 @@ const attributesSchema = z.object({
   position: optionalText(8),
   heightIn: optionalInt(48, 96),
   weightLb: optionalInt(80, 500),
+});
+
+/** The sport card also sets the number; a portal entry doesn't touch it. */
+const sportAttributesSchema = attributesSchema.extend({
+  jerseyNumber: optionalInt(0, 99),
+});
+
+const filmSchema = z.object({
+  playerSportId: z.coerce.number().int().positive(),
+  url: httpsUrl(500, "Film link").refine((value) => value !== null, {
+    message: "Paste the film link.",
+  }),
+  title: z.string().trim().min(1, "Give the film a title.").max(120),
+  kind: z.enum(FILM_KINDS),
+  postedOn: z
+    .string()
+    .trim()
+    .optional()
+    .nullable()
+    .transform((value) => value || null)
+    .refine((value) => value === null || /^\d{4}-\d{2}-\d{2}$/.test(value), {
+      message: "Use a full date.",
+    })
+    .refine(
+      (value) => value === null || Date.parse(value) <= Date.now() + 86_400_000,
+      { message: "That date is in the future." },
+    ),
 });
 
 const entrySchema = sourceSchema.extend({
@@ -147,8 +185,31 @@ const moveSchema = sourceSchema
     type: z.enum(RECRUITMENT_EVENT_TYPES).exclude(["entered"]),
     occurredAt: z.coerce.date(),
     school: schoolSchema.optional().nullable(),
+    recruiterName: optionalText(80),
+    visitType: z.enum(VISIT_TYPES).optional().nullable(),
   })
   .superRefine((move, context) => {
+    if (move.recruiterName && !isInterestEventType(move.type)) {
+      context.addIssue({
+        code: "custom",
+        path: ["recruiterName"],
+        message: "Only an offer, contact, or visit names a recruiter.",
+      });
+    }
+    if (move.type === "coach_visit" && !move.recruiterName) {
+      context.addIssue({
+        code: "custom",
+        path: ["recruiterName"],
+        message: "Name the coach who visited.",
+      });
+    }
+    if (move.visitType && !isVisitEventType(move.type)) {
+      context.addIssue({
+        code: "custom",
+        path: ["visitType"],
+        message: "Only a campus visit is official or unofficial.",
+      });
+    }
     // A scheduled visit is the one move that's dated ahead (up to a year);
     // anything else more than a day out is a mistyped year.
     const ahead = move.type === "visit_scheduled" ? 366 : 1;
@@ -561,7 +622,7 @@ export async function savePlayerSport(input: {
   if (!id.success) return invalid(id.error);
   const sportId = z.string().min(1).safeParse(input.sportId);
   if (!sportId.success) return invalid(sportId.error);
-  const attributes = attributesSchema.safeParse(input.attributes);
+  const attributes = sportAttributesSchema.safeParse(input.attributes);
   if (!attributes.success) return invalid(attributes.error);
   try {
     await updatePlayerSport({
@@ -667,6 +728,56 @@ export async function removePlayerExternalIdAction(input: {
     });
     revalidatePath(`/portal/players/${player.data}`);
     return { ok: true, message: "Id removed.", playerId: player.data };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+// ---------- Film ----------
+
+/** A link to a player's film on Hudl, YouTube, and so on. Published. */
+export async function addPlayerFilmAction(input: {
+  playerId: unknown;
+  film: unknown;
+}): Promise<PortalActionResult> {
+  await requireArea("portal");
+  const id = playerId.safeParse(input.playerId);
+  if (!id.success) return invalid(id.error);
+  const film = filmSchema.safeParse(input.film);
+  if (!film.success) return invalid(film.error);
+  const parsed = parseFilmUrl(film.data.url ?? "");
+  if (!parsed.ok) return { ok: false, message: parsed.error };
+  try {
+    await addPlayerFilm({
+      ...film.data,
+      url: parsed.url,
+      playerId: id.data,
+      actorUserId: await actorId(),
+    });
+    refresh(id.data);
+    return { ok: true, message: "Film added.", playerId: id.data };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+export async function removePlayerFilmAction(input: {
+  playerId: unknown;
+  id: unknown;
+}): Promise<PortalActionResult> {
+  await requireArea("portal");
+  const player = playerId.safeParse(input.playerId);
+  if (!player.success) return invalid(player.error);
+  const id = positiveId.safeParse(input.id);
+  if (!id.success) return invalid(id.error);
+  try {
+    await removePlayerFilm({
+      playerId: player.data,
+      id: id.data,
+      actorUserId: await actorId(),
+    });
+    refresh(player.data);
+    return { ok: true, message: "Film removed.", playerId: player.data };
   } catch (error) {
     return failure(error);
   }

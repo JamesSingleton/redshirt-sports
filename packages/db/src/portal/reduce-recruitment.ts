@@ -166,6 +166,7 @@ export function reduceRecruitment(
       case "contacted":
       case "visit_scheduled":
       case "visited":
+      case "coach_visit":
         break;
 
       case "committed":

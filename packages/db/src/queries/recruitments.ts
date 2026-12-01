@@ -1,11 +1,14 @@
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 
 import { primaryDb as db } from "../client";
-import type {
-  EventSourceType,
-  PlayerClassCode,
-  RecruitmentEventType,
-  RecruitmentKind,
+import {
+  type EventSourceType,
+  isInterestEventType,
+  isVisitEventType,
+  type PlayerClassCode,
+  type RecruitmentEventType,
+  type RecruitmentKind,
+  type VisitType,
 } from "../portal/constants";
 import {
   type RecruitmentEventInput,
@@ -304,6 +307,29 @@ async function syncEnrollment(
       startYear: recruitment.cycleYear,
       viaRecruitmentId: recruitment.id,
     });
+    // The old school's number doesn't follow them. The audit row keeps it,
+    // since undoing the enrollment doesn't put it back.
+    const [cleared] = await tx
+      .select({
+        playerId: playerSportsTable.playerId,
+        jerseyNumber: playerSportsTable.jerseyNumber,
+      })
+      .from(playerSportsTable)
+      .where(eq(playerSportsTable.id, recruitment.playerSportId));
+    if (cleared && cleared.jerseyNumber !== null) {
+      await tx
+        .update(playerSportsTable)
+        .set({ jerseyNumber: null })
+        .where(eq(playerSportsTable.id, recruitment.playerSportId));
+      await writePlayerAudit(tx, {
+        playerId: cleared.playerId,
+        entity: "player_sports",
+        entityId: recruitment.playerSportId,
+        action: "update",
+        before: { jerseyNumber: cleared.jerseyNumber },
+        after: { jerseyNumber: null },
+      });
+    }
     return;
   }
 
@@ -526,6 +552,10 @@ export interface RecordEventInput extends EventSource {
   occurredAt: Date;
   /** Required for offer, contact, visits, commit, decommit, sign, enroll. */
   school?: SchoolRef | null;
+  /** The coach who recruited them. Offers, contact, and visits only; required on a coach visit. */
+  recruiterName?: string | null;
+  /** Official or unofficial, on a campus visit only. */
+  visitType?: VisitType | null;
   actorUserId?: string | null;
 }
 
@@ -547,6 +577,26 @@ async function insertEventLocked(
     );
   }
   const school = toSchool(input.school);
+  const recruiterName = input.recruiterName?.trim() || null;
+  if (recruiterName && !isInterestEventType(input.type)) {
+    throw new PortalWriteError(
+      "invalid_recruiter",
+      "Only an offer, contact, or visit names who recruited the player.",
+    );
+  }
+  if (input.type === "coach_visit" && !recruiterName) {
+    throw new PortalWriteError(
+      "invalid_recruiter",
+      "Name the coach who visited.",
+    );
+  }
+  const visitType = input.visitType ?? null;
+  if (visitType && !isVisitEventType(input.type)) {
+    throw new PortalWriteError(
+      "invalid_transition",
+      "Only a campus visit is official or unofficial.",
+    );
+  }
   const existing = await loadReducerEvents(tx, input.recruitmentId);
   const schoolNames = await knownSchoolNames(tx, school.schoolId);
   const state = reduceOrReject([
@@ -568,6 +618,8 @@ async function insertEventLocked(
       type: input.type,
       occurredAt: input.occurredAt,
       ...school,
+      recruiterName,
+      visitType,
       sourceType: input.sourceType ?? null,
       sourceUrl: input.sourceUrl ?? null,
       sourceNote: input.sourceNote ?? null,
@@ -588,7 +640,12 @@ async function insertEventLocked(
     entityId: event.id,
     action: input.type,
     before: { status: loaded.recruitment.status },
-    after: { status: recruitment.status, ...school },
+    after: {
+      status: recruitment.status,
+      ...school,
+      ...(recruiterName ? { recruiterName } : {}),
+      ...(visitType ? { visitType } : {}),
+    },
     actorUserId: input.actorUserId,
   });
   await markPlayerPending(tx, playerId);

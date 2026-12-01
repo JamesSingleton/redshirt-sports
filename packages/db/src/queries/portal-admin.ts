@@ -14,6 +14,7 @@ import {
   sportsTable,
   usersTable,
 } from "../schema";
+import { listPlayerFilm } from "./player-film";
 import {
   type CreatePlayerInput,
   createPlayer,
@@ -233,6 +234,7 @@ export async function getPortalPlayer(playerId: number) {
       position: playerSportsTable.position,
       heightIn: playerSportsTable.heightIn,
       weightLb: playerSportsTable.weightLb,
+      jerseyNumber: playerSportsTable.jerseyNumber,
     })
     .from(playerSportsTable)
     .innerJoin(sportsTable, eq(sportsTable.id, playerSportsTable.sportId))
@@ -279,6 +281,8 @@ export async function getPortalPlayer(playerId: number) {
             schoolName: sql<
               string | null
             >`coalesce(${schoolsTable.name}, ${recruitmentEventsTable.schoolName})`,
+            recruiterName: recruitmentEventsTable.recruiterName,
+            visitType: recruitmentEventsTable.visitType,
             sourceType: recruitmentEventsTable.sourceType,
             sourceUrl: recruitmentEventsTable.sourceUrl,
             sourceNote: recruitmentEventsTable.sourceNote,
@@ -301,10 +305,13 @@ export async function getPortalPlayer(playerId: number) {
             asc(recruitmentEventsTable.id),
           );
 
+  const film = await listPlayerFilm(playerSportIds);
+
   return {
     ...player,
     sports: sports.map((sport) => ({
       ...sport,
+      film: film.filter((link) => link.playerSportId === sport.id),
       enrollments: enrollments.filter(
         (enrollment) => enrollment.playerSportId === sport.id,
       ),

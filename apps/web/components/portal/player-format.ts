@@ -1,17 +1,25 @@
 import {
+  FILM_KIND_LABELS,
+  FILM_SITE_LABELS,
   POSITIONS_BY_SPORT,
   type PortalPlayerData,
   type PortalWireData,
+  type PublishedFilm,
   type PublishedPlayerDoc,
   type PublishedRecruitment,
   type PublishedWireRow,
+  playerClassLabel,
   playerPath,
+  VISIT_TYPE_LABELS,
+  type VisitType,
 } from "@redshirt-sports/db/portal";
 import type { Person, ProfilePage, WithContext } from "schema-dts";
 
 import {
   EMPTY_FILTERS,
   filtersToSearch,
+  formatClass,
+  formatSize,
   formatWireDate,
   groupWirePlayers,
   playerName,
@@ -512,6 +520,7 @@ export type InterestStatus =
   | "committed"
   | "visited"
   | "visit_scheduled"
+  | "coach_visit"
   | "offered"
   | "contacted";
 
@@ -520,6 +529,7 @@ const INTEREST_RANK: InterestStatus[] = [
   "committed",
   "visited",
   "visit_scheduled",
+  "coach_visit",
   "offered",
   "contacted",
 ];
@@ -528,6 +538,7 @@ export const INTEREST_LABELS: Record<InterestStatus, string> = {
   committed: "Committed",
   visited: "Visited",
   visit_scheduled: "Visit scheduled",
+  coach_visit: "Coach visit",
   offered: "Offered",
   contacted: "Reported contact",
 };
@@ -536,10 +547,14 @@ export interface InterestRow {
   key: string;
   view: WireSchoolView | null;
   status: InterestStatus;
+  /** The status in words, with the visit type when reported: "Official visit". */
+  label: string;
   /** When the leading fact happened: "Oct 12". */
   date: string;
   /** The rest of what's reported for the school: "Offered Oct 4 · Visited Oct 8". */
   detail: string | null;
+  /** The coach most recently reported recruiting them for this school. */
+  recruitedBy: string | null;
   cycleYear: number;
 }
 
@@ -548,6 +563,15 @@ interface InterestFact {
   occurredAt: string;
   place: Place;
   eventId: number;
+  recruiterName?: string;
+  visitType?: VisitType;
+}
+
+/** "Official visit", "Unofficial visit scheduled", or the plain label. */
+function factLabel(fact: Pick<InterestFact, "type" | "visitType">) {
+  if (!fact.visitType) return INTEREST_LABELS[fact.type];
+  const kind = VISIT_TYPE_LABELS[fact.visitType];
+  return fact.type === "visited" ? `${kind} visit` : `${kind} visit scheduled`;
 }
 
 /**
@@ -567,12 +591,15 @@ export function profileInterest(
         occurredAt: offer.occurredAt,
         place: offer,
         eventId: offer.eventId,
+        recruiterName: offer.recruiterName,
       })),
       ...(recruitment.interest ?? []).map((item) => ({
         type: item.type,
         occurredAt: item.occurredAt,
         place: item,
         eventId: item.eventId,
+        recruiterName: item.recruiterName,
+        visitType: item.visitType,
       })),
     ];
     const committedTo =
@@ -614,14 +641,21 @@ export function profileInterest(
           .sort((a, b) => Date.parse(a.occurredAt) - Date.parse(b.occurredAt))
           .map(
             (fact) =>
-              `${INTEREST_LABELS[fact.type]} ${formatWireDate(fact.occurredAt, true)}`,
+              `${factLabel(fact)} ${formatWireDate(fact.occurredAt, true)}`,
           );
+        const recruiter = group
+          .filter((fact) => fact.recruiterName)
+          .sort(
+            (a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt),
+          )[0];
         return {
           key: `${recruitment.id}-${key}`,
           view: schoolView(data, lead.place),
           status: lead.type,
+          label: factLabel(lead),
           date: formatWireDate(lead.occurredAt, true),
           detail: rest.length ? rest.join(" · ") : null,
+          recruitedBy: recruiter?.recruiterName ?? null,
           cycleYear: recruitment.cycleYear,
           rank: INTEREST_RANK.indexOf(lead.type),
           at: Date.parse(lead.occurredAt),
@@ -741,4 +775,195 @@ export function sideLists(
 /** "1 school", "5 schools". */
 export function formatSchoolCount(count: number) {
   return `${count} school${count === 1 ? "" : "s"}`;
+}
+
+// ---------- Header facts and film ----------
+
+export interface HeaderFact {
+  label: string;
+  value: string;
+  /** The spelled-out value, when `value` is short ("LB" → "Linebacker"). */
+  full?: string;
+}
+
+/**
+ * The facts row under the player's name: number, position, size, class. A fact
+ * we don't have is left out, never shown as a dash.
+ */
+export function headerFacts(
+  sport: PlayerSport | undefined,
+  latest: PublishedRecruitment | undefined,
+): HeaderFact[] {
+  if (!sport) return [];
+  const facts: HeaderFact[] = [];
+  if (sport.jerseyNumber !== undefined) {
+    facts.push({ label: "Number", value: `#${sport.jerseyNumber}` });
+  }
+  if (sport.position) {
+    facts.push({
+      label: "Position",
+      value: sport.position,
+      full: positionLabel(sport.sportSlug, sport.position) ?? undefined,
+    });
+  }
+  const size = formatSize(sport);
+  if (size) facts.push({ label: "Ht / Wt", value: size });
+  const classCode = latest?.classAtEntry;
+  if (classCode) {
+    // The doc schema only admits `PLAYER_CLASS_CODES`, so both always resolve.
+    facts.push({
+      label: "Class",
+      value: formatClass(classCode)!,
+      full: playerClassLabel(classCode)!,
+    });
+  }
+  return facts;
+}
+
+export interface FilmView {
+  id: number;
+  url: string;
+  title: string;
+  site: string;
+  kind: string;
+  /** "Nov 17, 2026", or null when the posting date isn't known. */
+  date: string | null;
+}
+
+/** A film link as the page shows it. `postedOn` is a calendar date, so it's read at noon UTC: midnight would print the day before in New York. */
+export function filmView(film: PublishedFilm): FilmView {
+  return {
+    id: film.id,
+    url: film.url,
+    title: film.title,
+    site: FILM_SITE_LABELS[film.site],
+    kind: FILM_KIND_LABELS[film.kind],
+    date: film.postedOn ? formatWireDate(`${film.postedOn}T12:00:00Z`) : null,
+  };
+}
+
+// ---------- Visits ----------
+
+export type VisitKind = "official" | "unofficial" | "campus" | "coach";
+
+export interface VisitRow {
+  key: string;
+  view: WireSchoolView | null;
+  /** "Oct 12, 2026". */
+  date: string;
+  at: number;
+  kind: VisitKind;
+  /** "Official visit", "Coach visit", "Visit" when the type isn't reported. */
+  label: string;
+  /** Planned, not yet made. */
+  scheduled: boolean;
+  coach: string | null;
+  cycleYear: number;
+}
+
+export interface VisitSummary {
+  rows: VisitRow[];
+  /** Made and planned campus visits, plus coach visits. */
+  total: number;
+  official: number;
+  unofficial: number;
+  coach: number;
+  scheduled: number;
+  /** Most visits first. */
+  bySchool: {
+    key: string;
+    view: WireSchoolView | null;
+    count: number;
+    line: string;
+  }[];
+}
+
+const VISIT_KIND_LABELS: Record<VisitKind, string> = {
+  official: "Official visit",
+  unofficial: "Unofficial visit",
+  campus: "Visit",
+  coach: "Coach visit",
+};
+
+/** Every campus and coach visit for the sport, newest first, with counts. */
+export function playerVisits(
+  data: PortalPlayerData,
+  sport: PlayerSport,
+): VisitSummary {
+  const rows: VisitRow[] = sport.recruitments
+    .flatMap((recruitment) =>
+      (recruitment.interest ?? [])
+        .filter((item) => item.type !== "contacted")
+        .map((item): VisitRow => {
+          const kind: VisitKind =
+            item.type === "coach_visit"
+              ? "coach"
+              : (item.visitType ?? "campus");
+          return {
+            key: `${recruitment.id}-${item.eventId}`,
+            view: schoolView(data, item),
+            date: formatWireDate(item.occurredAt),
+            at: Date.parse(item.occurredAt),
+            kind,
+            label: VISIT_KIND_LABELS[kind],
+            scheduled: item.type === "visit_scheduled",
+            coach: item.recruiterName ?? null,
+            cycleYear: recruitment.cycleYear,
+          };
+        }),
+    )
+    .sort((a, b) => b.at - a.at);
+
+  const schools = new Map<string, VisitRow[]>();
+  for (const row of rows) {
+    const key = row.view?.key ?? `undisclosed-${row.key}`;
+    schools.set(key, [...(schools.get(key) ?? []), row]);
+  }
+  const bySchool = [...schools.entries()]
+    .map(([key, group]) => {
+      const counts = (["official", "unofficial", "campus", "coach"] as const)
+        .map((kind) => {
+          const n = group.filter((row) => row.kind === kind).length;
+          if (!n) return null;
+          const word = {
+            official: "official",
+            unofficial: "unofficial",
+            campus: "visit",
+            coach: "coach",
+          }[kind];
+          return kind === "campus"
+            ? `${n} ${word}${n === 1 ? "" : "s"}`
+            : `${n} ${word}`;
+        })
+        .filter(Boolean);
+      return {
+        key,
+        view: group[0]!.view,
+        count: group.length,
+        line: counts.join(" · "),
+        latest: group[0]!.at,
+      };
+    })
+    .sort((a, b) => b.count - a.count || b.latest - a.latest)
+    .map(({ latest: _latest, ...school }) => school);
+
+  const count = (kind: VisitKind) =>
+    rows.filter((row) => row.kind === kind).length;
+  return {
+    rows,
+    total: rows.length,
+    official: count("official"),
+    unofficial: count("unofficial"),
+    coach: count("coach"),
+    scheduled: rows.filter((row) => row.scheduled).length,
+    bySchool,
+  };
+}
+
+/** `/players/<slug>-<id>/schools` and `/visits`. */
+export function playerSubpagePath(
+  doc: { id: number; slug: string },
+  page: "schools" | "visits",
+) {
+  return `${playerPath(doc)}/${page}`;
 }

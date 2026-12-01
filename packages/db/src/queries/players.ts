@@ -34,7 +34,11 @@ export class PortalWriteError extends Error {
       | "merge_id_conflict"
       | "external_id_taken"
       | "external_id_exists"
-      | "external_id_not_found",
+      | "external_id_not_found"
+      | "invalid_film"
+      | "film_exists"
+      | "film_not_found"
+      | "invalid_recruiter",
     message: string,
   ) {
     super(message);
@@ -207,6 +211,7 @@ export interface PlayerSportAttributes {
   position?: string | null;
   heightIn?: number | null;
   weightLb?: number | null;
+  jerseyNumber?: number | null;
 }
 
 /** Get or create the player's row for a sport, updating any attributes passed. */
