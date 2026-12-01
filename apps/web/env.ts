@@ -22,6 +22,11 @@ export const env = createEnv({
      * Anything else keeps them 404 while players are entered in admin.
      */
     PORTAL_PUBLIC: z.enum(["true", "false"]).optional(),
+    /**
+     * "true" also shows high school recruits: their player pages, and their
+     * recruiting on mixed players' pages. Needs PORTAL_PUBLIC too.
+     */
+    RECRUITING_PUBLIC: z.enum(["true", "false"]).optional(),
     /** Vercel Cron sends `Authorization: Bearer $CRON_SECRET`. The ratings cron refuses to run without it. */
     CRON_SECRET: z.string().min(16).optional(),
     UPSTASH_REDIS_REST_URL: z.url(),
@@ -35,6 +40,7 @@ export const env = createEnv({
     SCHOOL_SYNC_SECRET: process.env.SCHOOL_SYNC_SECRET,
     CONFERENCE_SYNC_SECRET: process.env.CONFERENCE_SYNC_SECRET,
     PORTAL_PUBLIC: process.env.PORTAL_PUBLIC,
+    RECRUITING_PUBLIC: process.env.RECRUITING_PUBLIC,
     CRON_SECRET: process.env.CRON_SECRET,
     UPSTASH_REDIS_REST_URL: process.env.UPSTASH_REDIS_REST_URL,
     UPSTASH_REDIS_REST_TOKEN: process.env.UPSTASH_REDIS_REST_TOKEN,

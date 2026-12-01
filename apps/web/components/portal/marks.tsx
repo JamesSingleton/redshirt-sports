@@ -179,9 +179,12 @@ export function SchoolMark({
 /** Entered, Committed, Signed, Enrolled, Withdrawn: the tracker's pills. */
 export function StatusPill({
   status,
+  label,
   className,
 }: {
   status: keyof typeof WIRE_STATUS_LABELS;
+  /** In place of the tracker's word: "Uncommitted" for a high school recruit. */
+  label?: string;
   className?: string;
 }) {
   return (
@@ -192,7 +195,7 @@ export function StatusPill({
         className,
       )}
     >
-      {WIRE_STATUS_LABELS[status]}
+      {label ?? WIRE_STATUS_LABELS[status]}
     </span>
   );
 }

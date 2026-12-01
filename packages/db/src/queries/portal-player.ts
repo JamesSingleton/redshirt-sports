@@ -100,6 +100,8 @@ export async function listIndexablePlayers(limit?: number) {
       id: publishedPlayersTable.playerId,
       slug: publishedPlayersTable.slug,
       publishedAt: publishedPlayersTable.publishedAt,
+      /** False for a player who is only a high school recruit. */
+      hasTransfer: sql<boolean>`jsonb_path_exists(${publishedPlayersTable.doc}, '$.sports[*].recruitments[*] ? (@.kind == "transfer")')`,
     })
     .from(publishedPlayersTable)
     .where(

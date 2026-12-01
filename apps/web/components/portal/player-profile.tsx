@@ -33,6 +33,7 @@ import {
   headerFacts,
   highSchoolStop,
   type InterestRow,
+  isHighSchool,
   type JourneyEventKind,
   type JourneyStop,
   journeyStops,
@@ -124,21 +125,31 @@ export function Note({
 
 function SchoolCell({
   view,
+  name,
   muted = false,
 }: {
   view: WireSchoolView | null;
+  /** For a school we have no page for, such as a high school. */
+  name?: string;
   muted?: boolean;
 }) {
   return (
     <div className="flex min-w-0 items-center gap-2.5">
-      <SchoolMark view={view} faded={muted} />
+      {!view && name ? (
+        // A high school: the cap the journey uses, not the dashed "undecided" mark.
+        <span className="bg-muted text-muted-foreground flex size-9 shrink-0 items-center justify-center rounded-full border">
+          <GraduationCap className="size-4" aria-hidden />
+        </span>
+      ) : (
+        <SchoolMark view={view} faded={muted} />
+      )}
       <div
         className={cn(
           "min-w-0 truncate text-sm font-semibold",
           muted && "text-muted-foreground",
         )}
       >
-        {view?.name ?? "Undisclosed"}
+        {view?.name ?? name ?? "Undisclosed"}
       </div>
     </div>
   );
@@ -162,7 +173,11 @@ function MoveCardView({ move }: { move: MoveCard }) {
           {move.labels[0]}
         </div>
         <div className="col-start-1 row-start-2 min-w-0">
-          <SchoolCell view={move.from} muted={to.kind === "school"} />
+          <SchoolCell
+            view={move.from}
+            name={move.fromName}
+            muted={to.kind === "school"}
+          />
         </div>
         <span
           className="text-muted-foreground col-start-2 row-start-2"
@@ -200,7 +215,7 @@ function MoveCardView({ move }: { move: MoveCard }) {
         </div>
       </div>
       <div className="text-muted-foreground mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 border-t pt-2.5 text-xs">
-        <StatusPill status={move.status} />
+        <StatusPill status={move.status} label={move.statusLabel} />
         <span className="tabular">{move.statusLine}</span>
         <span className="tabular basis-full">{move.details.join(" · ")}</span>
       </div>
@@ -248,22 +263,30 @@ function Band({
   const { doc } = data;
   const latest = sport?.recruitments[0];
   const name = playerFullName(doc);
-  // The school they're headed to, or at: its logo sits on the headshot's corner.
+  const highSchool = isHighSchool(latest);
+  // The school they're headed to, or at: its logo sits on the headshot's
+  // corner. A high school recruit has no college to show until they commit.
   const headed =
     latest &&
     (latest.status === "committed" ||
       latest.status === "signed" ||
       latest.status === "enrolled")
       ? latest.destination
-      : latest?.origin;
+      : highSchool
+        ? undefined
+        : latest?.origin;
   const headedView = schoolView(data, headed);
   const sportLabel = sport ? portalSportLabel(sport.sportSlug) : null;
   const hometown = playerHometown(doc);
   const facts = headerFacts(sport, latest);
   const kicker = [
-    "Transfer Portal",
+    highSchool ? "Recruiting" : "Transfer Portal",
     sportLabel,
-    latest ? String(latest.cycleYear) : null,
+    latest
+      ? highSchool
+        ? `Class of ${latest.cycleYear}`
+        : String(latest.cycleYear)
+      : null,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -327,7 +350,7 @@ function Band({
                 ) : null}
                 <h1 className="font-display sm:text-headline lg:text-headline-lg mt-1 flex flex-wrap items-center gap-x-3 text-[2.1rem] leading-[1.08] font-extrabold">
                   {name}
-                  {latest?.isGradTransfer ? (
+                  {latest?.isGradTransfer && !highSchool ? (
                     <GradCap iconClassName="size-7" />
                   ) : null}
                 </h1>
@@ -419,6 +442,7 @@ function StopItem({ stop, last }: { stop: JourneyStop; last: boolean }) {
             {stop.status ? (
               <StatusPill
                 status={stop.status}
+                label={stop.statusLabel}
                 className="h-5 px-2 text-[10px]"
               />
             ) : null}
@@ -482,7 +506,7 @@ function Journey({
   data: PortalPlayerData;
   sport: PlayerSport;
 }) {
-  const highSchool = highSchoolStop(data.doc);
+  const highSchool = highSchoolStop(data.doc, data, sport);
   const stops = [
     ...journeyStops(data, sport),
     ...(highSchool ? [highSchool] : []),
@@ -1008,7 +1032,15 @@ export function PlayerProfile({
             name: sportNavLabel(primary.sportSlug, primary.sportSlug),
             path: sportHubPath(primary.sportSlug),
           },
-          { name: "Transfer Portal", path: portalWirePath(primary.sportSlug) },
+          // No recruiting tracker yet: a high school recruit's trail stops at the sport.
+          ...(isHighSchool(latest)
+            ? []
+            : [
+                {
+                  name: "Transfer Portal",
+                  path: portalWirePath(primary.sportSlug),
+                },
+              ]),
         ]
       : []),
     { name, path },

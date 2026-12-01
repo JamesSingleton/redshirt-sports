@@ -1,7 +1,13 @@
-import { playerData, playerDoc } from "../helpers/portal-player";
+import {
+  playerData,
+  playerDoc,
+  playerSport,
+  recruitment,
+} from "../helpers/portal-player";
 
 const {
   mockPublic,
+  mockRecruiting,
   mockPlayer,
   mockBotId,
   mockLimit,
@@ -10,6 +16,7 @@ const {
   mockHeaders,
 } = vi.hoisted(() => ({
   mockPublic: vi.fn(),
+  mockRecruiting: vi.fn(),
   mockPlayer: vi.fn(),
   mockBotId: vi.fn(),
   mockLimit: vi.fn(),
@@ -20,6 +27,7 @@ const {
 
 vi.mock("@/lib/portal-data", () => ({
   portalIsPublic: mockPublic,
+  recruitingIsPublic: mockRecruiting,
   getCachedPortalPlayer: mockPlayer,
 }));
 vi.mock("botid/server", () => ({ checkBotId: mockBotId }));
@@ -58,6 +66,7 @@ const submit = (values: Record<string, string> = valid) =>
 describe("submitPlayerFilm", () => {
   beforeEach(() => {
     mockPublic.mockReturnValue(true);
+    mockRecruiting.mockReturnValue(true);
     mockPlayer.mockResolvedValue({ kind: "player", data: playerData() });
     mockBotId.mockResolvedValue({ isBot: false });
     mockLimit.mockResolvedValue({ success: true });
@@ -154,5 +163,38 @@ describe("submitPlayerFilm", () => {
       "Something went wrong on our end. Please try again.",
     );
     expect(mockCapture).toHaveBeenCalled();
+  });
+
+  it("takes a high school recruit's film only from a parent or coach", async () => {
+    const recruit = {
+      kind: "player",
+      data: playerData({
+        doc: playerDoc({
+          sports: [
+            playerSport({
+              recruitments: [recruitment({ kind: "high_school", origin: {} })],
+            }),
+          ],
+        }),
+      }),
+    };
+    mockPlayer.mockResolvedValue(recruit);
+    expect(await submit({ ...valid, submitterRole: "player" })).toMatchObject({
+      status: "error",
+      errors: {
+        submitterRole:
+          "For a high school player, film has to come from a parent or guardian, or a coach.",
+      },
+    });
+    expect(mockCreate).not.toHaveBeenCalled();
+    expect((await submit({ ...valid, submitterRole: "coach" })).status).toBe(
+      "sent",
+    );
+
+    // While recruiting isn't public, a recruit-only player isn't on the site.
+    mockRecruiting.mockReturnValue(false);
+    expect((await submit()).message).toBe(
+      "We couldn't find that player. Reload the page and try again.",
+    );
   });
 });

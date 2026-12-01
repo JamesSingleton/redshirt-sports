@@ -7,7 +7,10 @@ const {
   mockGetPlayer,
   mockListIndexable,
 } = vi.hoisted(() => ({
-  mockEnv: { PORTAL_PUBLIC: undefined as string | undefined },
+  mockEnv: {
+    PORTAL_PUBLIC: undefined as string | undefined,
+    RECRUITING_PUBLIC: undefined as string | undefined,
+  },
   mockCacheTag: vi.fn(),
   mockCacheLife: vi.fn(),
   mockGetWire: vi.fn(),
@@ -39,6 +42,7 @@ import {
   portalIsPublic,
   portalWireJsonPath,
   portalWirePath,
+  recruitingIsPublic,
 } from "@/lib/portal-data";
 
 describe("portal data", () => {
@@ -54,6 +58,16 @@ describe("portal data", () => {
     expect(portalIsPublic()).toBe(false);
     mockEnv.PORTAL_PUBLIC = "true";
     expect(portalIsPublic()).toBe(true);
+  });
+
+  it("shows recruiting only when the portal is public too", () => {
+    mockEnv.PORTAL_PUBLIC = "true";
+    mockEnv.RECRUITING_PUBLIC = undefined;
+    expect(recruitingIsPublic()).toBe(false);
+    mockEnv.RECRUITING_PUBLIC = "true";
+    expect(recruitingIsPublic()).toBe(true);
+    mockEnv.PORTAL_PUBLIC = "false";
+    expect(recruitingIsPublic()).toBe(false);
   });
 
   it("knows its sports, years, and paths", () => {
