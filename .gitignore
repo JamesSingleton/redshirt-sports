@@ -44,9 +44,9 @@ npm-debug.log*
 .worktrees/
 
 # Prod DB dumps for local seeding (never commit)
-apps/web/supabase/seed/prod-data.sql
-apps/web/supabase/seed/*.dump
-apps/web/supabase/seed/prod-*/
+supabase/seed/prod-data.sql
+supabase/seed/*.dump
+supabase/seed/prod-*/
 *.dump
 
 # Local planning artifacts and dev-only scripts (keep on disk, not in repo)

@@ -4,7 +4,7 @@
 
 ## Setup
 
-1. Start the local stack: `supabase start` in `apps/web`.
+1. Start the local stack: `supabase start` from the repo root.
 2. Set `PROD_DATABASE_URL` in `apps/web/.env.local` to production's **session pooler or direct** connection string (port 5432). The transaction pooler (6543) can't run `pg_dump`.
 3. Have `pg_dump`, `pg_restore` and `psql` on your PATH, at the same major version as production or newer (`brew install postgresql@18`).
 
@@ -16,7 +16,7 @@ pnpm db:sync-from-prod
 
 It asks before it wipes anything. What it does:
 
-1. **Reads production, read-only.** Every session is opened with `default_transaction_read_only=on`. It finds production's migration level, then dumps the data into a folder, `apps/web/supabase/seed/prod-YYYYMMDD-since-YEAR/` (gitignored). Reference tables come across whole; tables that grow every season only for recent seasons (see [Season scope](#season-scope)).
+1. **Reads production, read-only.** Every session is opened with `default_transaction_read_only=on`. It finds production's migration level, then dumps the data into a folder, `supabase/seed/prod-YYYYMMDD-since-YEAR/` (gitignored). Reference tables come across whole; tables that grow every season only for recent seasons (see [Season scope](#season-scope)).
 2. **Resets local.** It drops the local `public` and `drizzle` schemas and runs this repo's migrations **up to production's level**, so the dump restores into the exact shape it came from. It refuses any `DATABASE_URL` that isn't on this machine.
 3. **Restores the data.** Foreign keys are lifted during the load and added back afterwards, which re-validates every row.
 4. **Checks itself.** Row counts are compared table by table against production, and any difference fails the run.
@@ -24,7 +24,7 @@ It asks before it wipes anything. What it does:
 Then apply any migrations your branch adds on top:
 
 ```bash
-pnpm --filter web db:migrate
+pnpm db:migrate
 ```
 
 This doubles as a rehearsal of the production migration against real data.

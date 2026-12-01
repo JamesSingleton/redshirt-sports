@@ -55,8 +55,8 @@ type Journal = {
   entries: Array<{ idx: number; when: number; tag: string }>;
 };
 
-const MIGRATIONS_DIR = path.join(repoRoot, "apps/web/supabase/migrations");
-const DUMP_DIR = path.join(repoRoot, "apps/web/supabase/seed");
+const MIGRATIONS_DIR = path.join(repoRoot, "supabase/migrations");
+const DUMP_DIR = path.join(repoRoot, "supabase/seed");
 const BASE_DUMP = "data.dump";
 const MANIFEST = "manifest.json";
 
@@ -691,9 +691,7 @@ async function main() {
           ? `Done. Local database matches production at ${throughTag}.`
           : `Done. Local database matches production at ${throughTag}, with season data from ${manifest.since} on.`,
       );
-      log(
-        "Run `pnpm --filter web db:migrate` to apply newer migrations on top.",
-      );
+      log("Run `pnpm db:migrate` to apply newer migrations on top.");
     } finally {
       await target.end();
     }

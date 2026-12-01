@@ -2,7 +2,7 @@ import { defineConfig } from "vitest/config";
 
 /**
  * Real-Postgres tests for locking, upserts, and transactions.
- * Needs the local Supabase stack (`supabase start` in apps/web).
+ * Needs the local Supabase stack (`supabase start` from the repo root).
  */
 export default defineConfig({
   test: {
