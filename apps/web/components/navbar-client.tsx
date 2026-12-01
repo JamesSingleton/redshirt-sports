@@ -46,7 +46,6 @@ import { Logo } from "@/components/logo";
 import { ModeToggle } from "@/components/mode-toggle";
 import type { NavbarItem, NavbarItems } from "@/components/navbar";
 import { SearchBar } from "@/components/search-bar";
-import { useIsMobile } from "@/hooks/use-is-mobile";
 import { pollLatestPath } from "@/lib/rankings/poll-paths";
 import {
   navPollLabel,
@@ -102,6 +101,27 @@ export function NavMenuContent({ item }: { item: NavbarItem }) {
       return null;
   }
 }
+
+/**
+ * The header's responsive pairs. Each control's "hide" and its counterpart's
+ * "show" use the same breakpoint, so at every width exactly one of them is on
+ * screen. The switch is pure CSS: the server renders both, so nothing swaps in
+ * after hydration and the header never shifts.
+ */
+export const headerBreakpoints = {
+  /**
+   * Hamburger until the desktop links fit. Six top-level items need about
+   * 1000px beside the logo, so they wait for `xl`, not `lg`.
+   */
+  menuButton: "xl:hidden",
+  desktopNav: "hidden xl:flex",
+  /** Search icon until the search field fits. */
+  searchButton: "md:hidden",
+  searchField: "hidden md:flex",
+} as const;
+
+/** Narrower field while it shares the row with the desktop links. */
+const searchFieldWidth = "w-60 xl:w-44 2xl:w-60";
 
 const topLevelClass =
   "bg-transparent px-2.5 font-semibold text-muted-foreground hover:text-foreground data-open:text-foreground";
@@ -273,7 +293,7 @@ const MobileNavbar = memo(function MobileNavbar({
         type="button"
         variant="ghost"
         size="icon"
-        className="-ml-1 lg:hidden"
+        className={cn("-ml-1", headerBreakpoints.menuButton)}
         aria-label="Open menu"
         onClick={() => setMenuOpen(true)}
       >
@@ -330,7 +350,12 @@ const DesktopNavbar = memo(function DesktopNavbar({
   items: NavbarItems;
 }) {
   return (
-    <div className="hidden min-w-0 flex-1 items-center lg:flex">
+    <div
+      className={cn(
+        "min-w-0 flex-1 items-center",
+        headerBreakpoints.desktopNav,
+      )}
+    >
       <NavigationMenu className="ml-4" aria-label="Site">
         <NavigationMenuList className="gap-0.5">
           {items.map((item) => {
@@ -368,25 +393,30 @@ const DesktopNavbar = memo(function DesktopNavbar({
           })}
         </NavigationMenuList>
       </NavigationMenu>
-      <div className="ml-auto flex items-center gap-1.5">
-        <SearchBar
-          placeholder="Search Redshirt Sports"
-          className="hidden md:flex"
-        />
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="md:hidden"
-          aria-label="Search"
-        >
-          <Search className="size-4" />
-        </Button>
-        <ModeToggle />
-      </div>
     </div>
   );
 });
+
+function HeaderActions() {
+  return (
+    <div className="ml-auto flex items-center gap-1.5">
+      <SearchBar
+        placeholder="Search Redshirt Sports"
+        className={cn(headerBreakpoints.searchField, searchFieldWidth)}
+      />
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        className={headerBreakpoints.searchButton}
+        aria-label="Search"
+      >
+        <Search className="size-4" />
+      </Button>
+      <ModeToggle />
+    </div>
+  );
+}
 
 function CloseMenuOnNavigate({ onNavigate }: { onNavigate: () => void }) {
   const path = usePathname();
@@ -403,14 +433,9 @@ export const NavbarClient = memo(function NavbarClient({
   items: NavbarItems;
   settingsData: QueryGlobalSeoSettingsResult;
 }) {
-  const isMobile = useIsMobile();
   const [menuOpen, setMenuOpen] = useState(false);
   const brand = useBrand(settingsData);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
-
-  if (isMobile === null) {
-    return <NavbarSkeletonResponsive />;
-  }
 
   return (
     <>
@@ -418,14 +443,12 @@ export const NavbarClient = memo(function NavbarClient({
         <CloseMenuOnNavigate onNavigate={closeMenu} />
       </Suspense>
       <div className="flex w-full flex-1 items-center gap-3">
-        {isMobile ? (
-          <MobileNavbar
-            items={items}
-            settingsData={settingsData}
-            menuOpen={menuOpen}
-            setMenuOpen={setMenuOpen}
-          />
-        ) : null}
+        <MobileNavbar
+          items={items}
+          settingsData={settingsData}
+          menuOpen={menuOpen}
+          setMenuOpen={setMenuOpen}
+        />
         <Logo
           alt={brand}
           image={settingsData?.logo}
@@ -433,51 +456,9 @@ export const NavbarClient = memo(function NavbarClient({
           footerLogoDarkMode={settingsData?.footerLogoDarkMode}
           priority
         />
-        {!isMobile ? (
-          <DesktopNavbar items={items} />
-        ) : (
-          <div className="ml-auto flex items-center gap-1.5">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label="Search"
-            >
-              <Search className="size-4" />
-            </Button>
-            <ModeToggle />
-          </div>
-        )}
+        <DesktopNavbar items={items} />
+        <HeaderActions />
       </div>
     </>
   );
 });
-
-function SkeletonMobileNavbar() {
-  return (
-    <div className="flex flex-1 justify-end lg:hidden">
-      <div className="bg-muted size-9 animate-pulse rounded-md" />
-    </div>
-  );
-}
-
-function SkeletonDesktopNavbar() {
-  return (
-    <div className="hidden flex-1 items-center justify-between lg:flex">
-      <div className="bg-muted h-9 w-64 animate-pulse rounded-md" />
-      <div className="flex gap-2">
-        <div className="bg-muted size-9 animate-pulse rounded-md" />
-        <div className="bg-muted size-9 animate-pulse rounded-md" />
-      </div>
-    </div>
-  );
-}
-
-export function NavbarSkeletonResponsive() {
-  return (
-    <>
-      <SkeletonMobileNavbar />
-      <SkeletonDesktopNavbar />
-    </>
-  );
-}
