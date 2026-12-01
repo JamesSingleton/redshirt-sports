@@ -1,10 +1,13 @@
 import { z } from "zod";
 
 import {
+  FILM_KINDS,
+  FILM_SITES,
   PLAYER_CLASS_CODES,
   RECRUITMENT_EVENT_TYPES,
   RECRUITMENT_KINDS,
   RECRUITMENT_STATUSES,
+  VISIT_TYPES,
 } from "./constants";
 
 /**
@@ -44,13 +47,17 @@ const publishedEventSchema = publishedSchoolSchema.extend({
 const publishedOfferSchema = publishedSchoolSchema.extend({
   eventId: z.number(),
   occurredAt: isoDate,
+  /** The coach who recruited them, when reported. */
+  recruiterName: z.string().optional(),
 });
 
 /** Reported contact or a visit: interest that isn't an offer. */
 const publishedInterestSchema = publishedSchoolSchema.extend({
   eventId: z.number(),
-  type: z.enum(["contacted", "visit_scheduled", "visited"]),
+  type: z.enum(["contacted", "visit_scheduled", "visited", "coach_visit"]),
   occurredAt: isoDate,
+  recruiterName: z.string().optional(),
+  visitType: z.enum(VISIT_TYPES).optional(),
 });
 
 const publishedRecruitmentSchema = z.object({
@@ -78,12 +85,27 @@ const publishedEnrollmentSchema = publishedSchoolSchema.extend({
   endYear: z.number().optional(),
 });
 
+/** A link to film on another site. We never host or embed it. */
+const publishedFilmSchema = z.object({
+  id: z.number(),
+  url: z.string().url(),
+  site: z.enum(FILM_SITES),
+  title: z.string(),
+  kind: z.enum(FILM_KINDS),
+  /** YYYY-MM-DD. */
+  postedOn: z.string().optional(),
+});
+export type PublishedFilm = z.infer<typeof publishedFilmSchema>;
+
 const publishedPlayerSportSchema = z.object({
   sportId: z.string(),
   sportSlug: z.string(),
   position: z.string().optional(),
   heightIn: z.number().optional(),
   weightLb: z.number().optional(),
+  jerseyNumber: z.number().optional(),
+  /** Newest first. Absent on docs published before film existed. */
+  film: z.array(publishedFilmSchema).optional(),
   /** Oldest first; the one without `endYear` is the current school. */
   enrollments: z.array(publishedEnrollmentSchema),
   /** Newest first. */

@@ -204,16 +204,22 @@ describe("player profile page", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
       "Jalen Brooks",
     );
-    expect(screen.getByText("Transfer Portal · Football")).toBeInTheDocument();
-    // The position once, spelled out, then the class.
     expect(
-      screen.getByText("Quarterback · Redshirt junior"),
+      screen.getByText("Transfer Portal · Football · 2026"),
     ).toBeInTheDocument();
-    expect(screen.queryByText("QB")).toBeNull();
+    // The facts row: short values, spelled out on hover and for screen readers.
+    const facts = container.querySelector("dl")!;
+    expect(facts).toHaveTextContent("Position");
+    expect(within(facts).getByTitle("Quarterback")).toHaveTextContent("QB");
+    expect(within(facts).getByTitle("Redshirt junior")).toHaveTextContent(
+      "R-Jr",
+    );
+    expect(within(facts).getByText(`6'3" / 215`)).toBeInTheDocument();
+    // No number on file: the cell is left out, not shown as a dash.
+    expect(within(facts).queryByText("Number")).toBeNull();
+    expect(facts).not.toHaveTextContent("—");
     // High school and hometown, as on the tracker row.
     expect(screen.getByText("Sentinel (Missoula, MT)")).toBeInTheDocument();
-    expect(screen.getByText("2026 portal")).toBeInTheDocument();
-    expect(screen.getByText(`6'3" / 215`)).toBeInTheDocument();
     // Only the journey's last stop now: the facts card is gone.
     expect(screen.getAllByText("Sentinel")).toHaveLength(1);
     expect(screen.getByText("New school")).toBeInTheDocument();
@@ -258,6 +264,11 @@ describe("player profile page", () => {
 
     expect(screen.getByText("1 school reported")).toBeInTheDocument();
     expect(screen.queryByText("Conference")).toBeNull();
+    // One table row per school; nothing folded away.
+    expect(
+      screen.getByRole("heading", { name: "Schools" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Details")).toBeNull();
     expect(container.querySelector("caption")).toHaveTextContent(
       "Schools reported to have offered, contacted, or hosted the player",
     );
@@ -377,7 +388,7 @@ describe("player profile page", () => {
     expect(screen.getByText("5 schools reported")).toBeInTheDocument();
     // An offer with no school, and one from an earlier cycle.
     expect(screen.getByText("Undisclosed")).toBeInTheDocument();
-    expect(screen.getByText("(2024)")).toBeInTheDocument();
+    expect(screen.getByText("2024 cycle")).toBeInTheDocument();
   });
 
   it("handles a player with little on record", async () => {
@@ -492,7 +503,8 @@ describe("player profile page", () => {
     );
     const odd = render(await content("jalen-brooks-100000"));
     // A code we can't spell out shows as the code.
-    expect(screen.getByText("ZZ · Redshirt junior")).toBeInTheDocument();
+    expect(odd.container.querySelector("dl")).toHaveTextContent("ZZ");
+    expect(within(odd.container).queryByTitle("ZZ")).toBeNull();
     expect(screen.getByText("Committed to Idaho")).toHaveClass("line-through");
     // Said in words too: strikethrough isn't announced.
     expect(screen.getByText("Dropped")).toBeInTheDocument();
@@ -518,8 +530,11 @@ describe("player profile page", () => {
       within(unknown.container).getByText("Undisclosed"),
     ).toBeInTheDocument();
     expect(
-      within(unknown.container).getByText("Redshirt junior"),
+      within(unknown.container).getByTitle("Redshirt junior"),
     ).toBeInTheDocument();
+    expect(unknown.container.querySelector("dl")).not.toHaveTextContent(
+      "Position",
+    );
     unknown.unmount();
 
     // Enrolled with no schools on record: no journey stops at all.
@@ -549,7 +564,7 @@ describe("player profile page", () => {
     expect(nowire.container.querySelector("aside h2")).toBeNull();
   });
 
-  it("marks the headshot with the logo of the school they're headed to", async () => {
+  it("badges the headshot with the logo of the school they're headed to", async () => {
     const data = playerData();
     const logo = {
       asset: { _ref: "image-abc-200x200-svg", _type: "reference" },
@@ -559,11 +574,13 @@ describe("player profile page", () => {
       boise: { ...data.schools.boise!, image: logo },
     };
     mockPlayer.mockResolvedValueOnce(player(data));
-    const { container } = render(await content("jalen-brooks-100000"));
-    const watermark = container.querySelector(
-      'img[aria-hidden="true"][alt=""]',
-    );
-    expect(watermark).not.toBeNull();
+    render(await content("jalen-brooks-100000"));
+    // The committed school, named beside the hometown and badged on the photo.
+    const band = screen.getByRole("heading", { level: 1 }).parentElement!;
+    expect(band).toHaveTextContent("Boise State University");
+    expect(
+      band.parentElement!.querySelector('[title="Boise State University"]'),
+    ).not.toBeNull();
   });
 
   it("lists visits and contact with the offers", async () => {
@@ -621,20 +638,162 @@ describe("player profile page", () => {
     render(await content("jalen-brooks-100000"));
 
     expect(
-      screen.getByRole("heading", { name: "Offers & reported interest" }),
+      screen.getByRole("heading", { name: "Schools" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("5 schools reported")).toBeInTheDocument();
-    expect(screen.getByText("1 visited")).toBeInTheDocument();
-    expect(screen.getByText("2 visits scheduled")).toBeInTheDocument();
+    expect(
+      screen.getByText("5 schools reported · 1 visited · 2 visits scheduled"),
+    ).toBeInTheDocument();
+    // Committed first, then visited, a visit on the calendar, then contact.
     const table = screen.getByRole("table");
-    expect(within(table).getByText("Visited")).toBeInTheDocument();
-    expect(within(table).getAllByText("Visit scheduled")).toHaveLength(2);
-    expect(within(table).getByText("Reported contact")).toBeInTheDocument();
+    const schools = within(table)
+      .getAllByRole("rowheader")
+      .map((cell) => cell.textContent);
+    expect(schools[0]).toMatch(/Boise State University/);
+    expect(schools[1]).toMatch(/Idaho/);
+    // The committed row is marked, not just its pill.
+    expect(within(table).getAllByRole("row")[1]!.className).toContain(
+      "bg-primary/5",
+    );
+    // The pill shows in its column on wider screens and under the name on
+    // phones: two copies, one hidden by CSS at each width.
+    expect(within(table).getAllByText("Visited")).toHaveLength(2);
+    expect(within(table).getAllByText("Visit scheduled")).toHaveLength(4);
+    expect(within(table).getAllByText("Reported contact")).toHaveLength(2);
     // The committed school's other facts are its detail.
     expect(within(table).getByText("Offered Jan 3")).toBeInTheDocument();
 
     // Moves don't link articles: those are the Stories section, from Studio tags.
     expect(screen.queryByRole("link", { name: /^Story/ })).toBeNull();
+  });
+
+  it("names who recruited them, most recent first, only when reported", async () => {
+    const doc = playerDoc({
+      sports: [
+        playerSport({
+          recruitments: [
+            recruitment({
+              status: "entered",
+              offers: [
+                {
+                  eventId: 50,
+                  occurredAt: "2026-01-03T17:00:00.000Z",
+                  schoolName: "Idaho",
+                  recruiterName: "Pat Lane",
+                },
+                {
+                  eventId: 51,
+                  occurredAt: "2026-01-03T17:00:00.000Z",
+                  schoolName: "Weber State",
+                },
+              ],
+              interest: [
+                {
+                  eventId: 52,
+                  type: "visited",
+                  occurredAt: "2026-01-06T17:00:00.000Z",
+                  schoolName: "Idaho",
+                  recruiterName: "Sam Ortiz",
+                },
+              ],
+            }),
+          ],
+        }),
+      ],
+    });
+    mockPlayer.mockResolvedValue(player(playerData({ doc })));
+    render(await content("jalen-brooks-100000"));
+    const [idaho, weber] = within(screen.getByRole("table")).getAllByRole(
+      "rowheader",
+    );
+    expect(idaho).toHaveTextContent("Recruited by Sam Ortiz");
+    expect(idaho).not.toHaveTextContent("Pat Lane");
+    // No recruiter reported: no line, and never a dash.
+    expect(weber).not.toHaveTextContent("Recruited by");
+    expect(weber).not.toHaveTextContent("—");
+  });
+
+  it("shows the top ten schools and links to every school and visit", async () => {
+    const offers = Array.from({ length: 11 }, (_, index) => ({
+      eventId: 60 + index,
+      occurredAt: "2026-01-03T17:00:00.000Z",
+      schoolName: `College ${index + 1}`,
+    }));
+    const doc = playerDoc({
+      sports: [
+        playerSport({
+          recruitments: [
+            recruitment({
+              status: "entered",
+              offers,
+              interest: [
+                {
+                  eventId: 80,
+                  type: "visited",
+                  occurredAt: "2026-01-04T17:00:00.000Z",
+                  schoolName: "College 1",
+                  visitType: "official",
+                },
+                {
+                  eventId: 81,
+                  type: "visit_scheduled",
+                  occurredAt: "2026-01-09T17:00:00.000Z",
+                  schoolName: "College 2",
+                  visitType: "unofficial",
+                },
+                {
+                  eventId: 82,
+                  type: "coach_visit",
+                  occurredAt: "2026-01-06T17:00:00.000Z",
+                  schoolName: "College 3",
+                  recruiterName: "Pat Lane",
+                },
+              ],
+            }),
+          ],
+        }),
+      ],
+    });
+    mockPlayer.mockResolvedValue(player(playerData({ doc })));
+    render(await content("jalen-brooks-100000"));
+    const table = screen.getByRole("table");
+    expect(within(table).getAllByRole("rowheader")).toHaveLength(10);
+    expect(
+      screen.getByRole("link", { name: /All 11 schools/ }),
+    ).toHaveAttribute("href", "/players/jalen-brooks-100000/schools");
+    expect(
+      screen.getByRole("link", { name: /3 visits · 1 official/ }),
+    ).toHaveAttribute("href", "/players/jalen-brooks-100000/visits");
+    // Visit types read in the school's details, and a coach visit is a status.
+    const [first, second] = within(table).getAllByRole("rowheader");
+    expect(first).toHaveTextContent("Official visit");
+    expect(first).toHaveTextContent("Offered Jan 3");
+    expect(second).toHaveTextContent("Unofficial visit scheduled");
+    expect(within(table).getAllByText("Coach visit")).toHaveLength(2);
+  });
+
+  it("links to one visit in the singular, without an official count", async () => {
+    const doc = playerDoc({
+      sports: [
+        playerSport({
+          recruitments: [
+            recruitment({
+              interest: [
+                {
+                  eventId: 90,
+                  type: "visited",
+                  occurredAt: "2026-01-04T17:00:00.000Z",
+                  schoolName: "Idaho",
+                },
+              ],
+            }),
+          ],
+        }),
+      ],
+    });
+    mockPlayer.mockResolvedValue(player(playerData({ doc })));
+    render(await content("jalen-brooks-100000"));
+    expect(screen.getByRole("link", { name: "1 visit" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /All \d+ schools/ })).toBeNull();
   });
 
   it("says one visit scheduled in the singular", async () => {
@@ -660,8 +819,109 @@ describe("player profile page", () => {
     });
     mockPlayer.mockResolvedValue(player(playerData({ doc })));
     render(await content("jalen-brooks-100000"));
-    expect(screen.getByText("1 school reported")).toBeInTheDocument();
-    expect(screen.getByText("1 visit scheduled")).toBeInTheDocument();
+    expect(
+      screen.getByText("1 school reported · 1 visit scheduled"),
+    ).toBeInTheDocument();
+  });
+
+  it("shows the number and links out to film, four before Show all", async () => {
+    const film = (id: number, postedOn?: string) => ({
+      id,
+      url: `https://www.hudl.com/video/3/${id}/abc`,
+      site: "hudl" as const,
+      title: `Highlights ${id}`,
+      kind: "highlights" as const,
+      ...(postedOn ? { postedOn } : {}),
+    });
+    const doc = playerDoc({
+      sports: [
+        playerSport({
+          jerseyNumber: 7,
+          film: [
+            film(5, "2026-11-17"),
+            film(4, "2026-10-01"),
+            film(3),
+            film(2),
+            film(1),
+          ],
+        }),
+      ],
+    });
+    mockPlayer.mockResolvedValue(player(playerData({ doc })));
+    const { container } = render(await content("jalen-brooks-100000"));
+
+    const facts = container.querySelector("dl")!;
+    expect(within(facts).getByText("Number")).toBeInTheDocument();
+    expect(within(facts).getByText("#7")).toBeInTheDocument();
+
+    const section = screen
+      .getByRole("heading", { name: "Film" })
+      .closest("section")!;
+    expect(section).toHaveTextContent("5 links · opens off-site");
+    const first = within(section).getByRole("link", { name: /Highlights 5/ });
+    expect(first).toHaveAttribute("href", "https://www.hudl.com/video/3/5/abc");
+    expect(first).toHaveAttribute("target", "_blank");
+    expect(first).toHaveAttribute("rel", "noopener noreferrer nofollow");
+    // A calendar date, not shifted a day by the New York time zone.
+    expect(first).toHaveTextContent("Hudl · Highlights · Nov 17, 2026");
+    expect(first).toHaveTextContent("(opens Hudl)");
+    expect(within(section).getByText("All 5 film links")).toBeInTheDocument();
+    // Nothing embedded.
+    expect(container.querySelector("iframe")).toBeNull();
+    // Schools come before film, film before the journey.
+    const headings = screen
+      .getAllByRole("heading", { level: 2 })
+      .map((heading) => heading.textContent);
+    expect(headings.indexOf("Schools")).toBeLessThan(headings.indexOf("Film"));
+    expect(headings.indexOf("Film")).toBeLessThan(headings.indexOf("Journey"));
+  });
+
+  it("lists ten schools, linking to the rest; one film link, no fold", async () => {
+    const offers = Array.from({ length: 11 }, (_, index) => ({
+      eventId: 40 + index,
+      occurredAt: "2026-01-03T17:00:00.000Z",
+      schoolName: `College ${index + 1}`,
+    }));
+    const doc = playerDoc({
+      sports: [
+        playerSport({
+          film: [
+            {
+              id: 1,
+              url: "https://youtu.be/abc",
+              site: "youtube",
+              title: "Junior season",
+              kind: "game",
+            },
+          ],
+          recruitments: [recruitment({ status: "entered", offers })],
+        }),
+      ],
+    });
+    mockPlayer.mockResolvedValue(player(playerData({ doc })));
+    render(await content("jalen-brooks-100000"));
+    expect(
+      within(screen.getByRole("table")).getAllByRole("rowheader"),
+    ).toHaveLength(10);
+    // Offers only: every school is a link away, and there's no visits link.
+    expect(
+      screen.getByRole("link", { name: /All 11 schools/ }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /visit/ })).toBeNull();
+    const section = screen
+      .getByRole("heading", { name: "Film" })
+      .closest("section")!;
+    expect(section).toHaveTextContent("1 link · opens off-site");
+    // No posting date: just the site and kind.
+    expect(
+      within(section).getByRole("link", { name: /Junior season/ }),
+    ).toHaveTextContent("YouTube · Full game");
+    expect(within(section).queryByText(/film links/)).toBeNull();
+  });
+
+  it("has no Film section without film", async () => {
+    render(await content("jalen-brooks-100000"));
+    expect(screen.queryByRole("heading", { name: "Film" })).toBeNull();
   });
 
   it("also finds stories tagged with players merged into this one", async () => {

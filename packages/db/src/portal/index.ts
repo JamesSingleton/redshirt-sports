@@ -2,6 +2,7 @@
 export * from "./constants";
 export * from "./duplicates";
 export * from "./external-id";
+export * from "./film";
 export * from "./player";
 export * from "./player-url";
 export * from "./published";

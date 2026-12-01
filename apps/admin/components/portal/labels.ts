@@ -8,6 +8,7 @@ export const EVENT_LABELS: Record<string, string> = {
   contacted: "Reported contact",
   visit_scheduled: "Visit scheduled",
   visited: "Visited",
+  coach_visit: "Coach visit (a coach visited them)",
   committed: "Committed",
   decommitted: "Decommitted (back in the portal)",
   signed: "Signed",

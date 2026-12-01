@@ -5,6 +5,7 @@ import {
   bigint,
   boolean,
   check,
+  date,
   doublePrecision,
   index,
   integer,
@@ -23,7 +24,10 @@ import {
 import {
   CLOSED_RECRUITMENT_STATUSES,
   EVENT_SOURCE_TYPES,
+  FILM_KINDS,
+  FILM_SITES,
   FIRST_PLAYER_ID,
+  INTEREST_EVENT_TYPES,
   PLAYER_CLASS_CODES,
   PLAYER_ID_PROVIDERS,
   PLAYER_SUBMISSION_STATUSES,
@@ -33,6 +37,8 @@ import {
   RECRUITMENT_KINDS,
   RECRUITMENT_STATUSES,
   SCHOOL_EVENT_TYPES,
+  VISIT_EVENT_TYPES,
+  VISIT_TYPES,
 } from "./portal/constants";
 
 const timestamps = {
@@ -1485,12 +1491,18 @@ export const playerSportsTable = pgTable(
     position: text("position"),
     heightIn: smallint("height_in"),
     weightLb: smallint("weight_lb"),
+    /** The number they wear now. Cleared when they enroll somewhere new. */
+    jerseyNumber: smallint("jersey_number"),
     ...requiredTimestamps,
   },
   (table) => [
     unique("player_sports_player_id_sport_id_unique").on(
       table.playerId,
       table.sportId,
+    ),
+    check(
+      "player_sports_jersey_number_check",
+      sql`${table.jerseyNumber} is null or ${table.jerseyNumber} between 0 and 99`,
     ),
     check(
       "player_sports_height_in_check",
@@ -1501,6 +1513,48 @@ export const playerSportsTable = pgTable(
       sql`${table.weightLb} is null or ${table.weightLb} between 80 and 500`,
     ),
     index("player_sports_sport_id_index").on(table.sportId),
+  ],
+);
+
+/**
+ * Links to a player's film on another site (Hudl, YouTube, ...). Published:
+ * the page links out to them. We never host or embed the video.
+ */
+export const playerFilmTable = pgTable(
+  "player_film",
+  {
+    id: identityId(),
+    playerSportId: bigint("player_sport_id", { mode: "number" })
+      .notNull()
+      .references(() => playerSportsTable.id, { onDelete: "cascade" }),
+    url: text("url").notNull(),
+    /** From the URL's host by `parseFilmUrl`; one of `FILM_SITES`. */
+    site: text("site").notNull(),
+    title: text("title").notNull(),
+    kind: text("kind").notNull(),
+    postedOn: date("posted_on", { mode: "string" }),
+    createdByUserId: text("created_by_user_id").references(
+      () => usersTable.id,
+      { onDelete: "set null" },
+    ),
+    ...requiredTimestamps,
+  },
+  (table) => [
+    unique("player_film_player_sport_id_url_unique").on(
+      table.playerSportId,
+      table.url,
+    ),
+    check(
+      "player_film_url_check",
+      sql`${table.url} ~ '^https://' and length(${table.url}) <= 500`,
+    ),
+    check("player_film_site_check", inList(table.site, FILM_SITES)),
+    check("player_film_kind_check", inList(table.kind, FILM_KINDS)),
+    check(
+      "player_film_title_check",
+      sql`length(${table.title}) between 1 and 120`,
+    ),
+    index("player_film_created_by_user_id_index").on(table.createdByUserId),
   ],
 );
 
@@ -1695,6 +1749,10 @@ export const recruitmentEventsTable = pgTable(
     occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
     schoolId: text("school_id").references(() => schoolsTable.id),
     schoolName: text("school_name"),
+    /** The coach who recruited the player, on an offer, contact, or visit. Published. */
+    recruiterName: text("recruiter_name"),
+    /** Official or unofficial, on a planned or made campus visit. Published. */
+    visitType: text("visit_type"),
     // Source fields are internal. They are never copied to the published tables.
     sourceType: text("source_type"),
     sourceUrl: text("source_url"),
@@ -1719,6 +1777,18 @@ export const recruitmentEventsTable = pgTable(
     check(
       "recruitment_events_school_check",
       sql`(${inList(table.type, SCHOOL_EVENT_TYPES)}) = ${hasSchool(table.schoolId, table.schoolName)}`,
+    ),
+    check(
+      "recruitment_events_recruiter_name_check",
+      sql`${table.recruiterName} is null or (${inList(table.type, INTEREST_EVENT_TYPES)} and length(${table.recruiterName}) between 1 and 80)`,
+    ),
+    check(
+      "recruitment_events_coach_visit_recruiter_check",
+      sql`${table.type} <> 'coach_visit' or ${table.recruiterName} is not null`,
+    ),
+    check(
+      "recruitment_events_visit_type_check",
+      sql`${table.visitType} is null or (${inList(table.type, VISIT_EVENT_TYPES)} and ${inList(table.visitType, VISIT_TYPES)})`,
     ),
     check(
       "recruitment_events_source_url_check",
@@ -2105,6 +2175,17 @@ export const playerSportsTableRelations = relations(
     }),
     enrollments: many(playerEnrollmentsTable),
     recruitments: many(recruitmentsTable),
+    film: many(playerFilmTable),
+  }),
+);
+
+export const playerFilmTableRelations = relations(
+  playerFilmTable,
+  ({ one }) => ({
+    playerSport: one(playerSportsTable, {
+      fields: [playerFilmTable.playerSportId],
+      references: [playerSportsTable.id],
+    }),
   }),
 );
 

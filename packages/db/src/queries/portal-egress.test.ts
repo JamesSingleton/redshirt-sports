@@ -17,6 +17,7 @@ const FILES = [
   "portal-player.ts",
   "player-submissions.ts",
   "player-external-ids.ts",
+  "player-film.ts",
 ];
 
 describe("portal queries name their columns", () => {

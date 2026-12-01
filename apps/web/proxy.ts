@@ -52,6 +52,8 @@ export async function handleAuthProxy(auth: AuthFn, req: NextRequest) {
 }
 
 const PLAYERS_PREFIX = "/players/";
+/** Pages under a player's profile that the proxy checks like the profile. */
+const PLAYER_SUBPAGES = new Set(["schools", "visits"]);
 
 const playerAddress = createPlayerAddressCache(getPublishedPlayerAddress);
 
@@ -72,9 +74,16 @@ function notFoundResponse(req: NextRequest) {
 export async function handlePlayerProxy(req: NextRequest) {
   // While the portal is hidden the page is a static 404 already.
   if (!portalIsPublic()) return NextResponse.next();
-  const segment = req.nextUrl.pathname.slice(PLAYERS_PREFIX.length);
-  // Only the profile itself: the sitemap and deeper paths route normally.
-  if (!segment || segment.includes("/") || segment === "sitemap.xml") {
+  const path = req.nextUrl.pathname.slice(PLAYERS_PREFIX.length);
+  // The profile and its schools and visits pages; the sitemap and anything
+  // else route normally.
+  const [segment, subpage, ...rest] = path.split("/");
+  if (
+    !segment ||
+    segment === "sitemap.xml" ||
+    rest.length > 0 ||
+    (subpage !== undefined && !PLAYER_SUBPAGES.has(subpage))
+  ) {
     return NextResponse.next();
   }
   const parsed = parsePlayerSlugId(segment);
@@ -90,7 +99,9 @@ export async function handlePlayerProxy(req: NextRequest) {
   if (!address) return notFoundResponse(req);
   if (address.id !== parsed.id || address.slug !== parsed.slug) {
     const url = req.nextUrl.clone();
-    url.pathname = playerPath(address);
+    url.pathname = subpage
+      ? `${playerPath(address)}/${subpage}`
+      : playerPath(address);
     return NextResponse.redirect(url, 301);
   }
   return NextResponse.next();

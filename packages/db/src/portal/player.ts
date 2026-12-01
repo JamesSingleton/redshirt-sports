@@ -39,6 +39,7 @@ export function playerReferences(doc: PublishedPlayerDoc) {
     for (const recruitment of sport.recruitments) {
       recruitment.events.forEach(school);
       recruitment.offers.forEach(school);
+      recruitment.interest?.forEach(school);
       for (const place of [recruitment.origin, recruitment.destination]) {
         if (!place) continue;
         school(place);

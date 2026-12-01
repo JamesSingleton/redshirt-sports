@@ -8,6 +8,7 @@ export * from "./games";
 export * from "./missed-ballots";
 export * from "./player-duplicates";
 export * from "./player-external-ids";
+export * from "./player-film";
 export * from "./player-submissions";
 export * from "./players";
 export * from "./polls";

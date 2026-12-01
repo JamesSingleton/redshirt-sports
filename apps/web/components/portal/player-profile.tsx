@@ -1,7 +1,6 @@
 import {
   type PortalPlayerData,
   type PortalWireData,
-  playerClassLabel,
   playerPath,
 } from "@redshirt-sports/db/portal";
 import { cn } from "@redshirt-sports/ui/lib/utils";
@@ -10,14 +9,15 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  ExternalLink,
   GraduationCap,
   Info,
   PenLine,
+  Play,
   School,
   Undo2,
   X,
 } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -26,9 +26,13 @@ import { JsonLdScript } from "@/components/json-ld";
 import { JourneyMore } from "@/components/portal/journey-more";
 import { GradCap, SchoolMark, StatusPill } from "@/components/portal/marks";
 import {
+  type FilmView,
+  filmView,
   formatSchoolCount,
+  type HeaderFact,
+  headerFacts,
   highSchoolStop,
-  INTEREST_LABELS,
+  type InterestRow,
   type JourneyEventKind,
   type JourneyStop,
   journeyStops,
@@ -38,14 +42,14 @@ import {
   playerFullName,
   playerHometown,
   playerJsonLd,
-  positionLabel,
+  playerSubpagePath,
+  playerVisits,
   profileInterest,
   type SideList,
   sideLists,
   sportsByActivity,
 } from "@/components/portal/player-format";
 import {
-  formatSize,
   formatWireDate,
   portalSportLabel,
   schoolView,
@@ -59,10 +63,18 @@ import { sportHubPath, sportNavLabel } from "@/lib/sport-nav";
 
 /** How many journey stops show before "Show all". */
 const JOURNEY_SHOWN = 4;
+/** Film cards before "Show all". */
+const FILM_SHOWN = 4;
 
 const sectionTitle = "font-display text-2xl leading-[1.08] font-extrabold";
 
-function SectionHead({ title, action }: { title: string; action?: ReactNode }) {
+export function SectionHead({
+  title,
+  action,
+}: {
+  title: string;
+  action?: ReactNode;
+}) {
   return (
     <div className="mb-3 flex items-end justify-between gap-3">
       <h2 className={sectionTitle}>{title}</h2>
@@ -71,7 +83,13 @@ function SectionHead({ title, action }: { title: string; action?: ReactNode }) {
   );
 }
 
-function MoreLink({ href, children }: { href: string; children: ReactNode }) {
+export function MoreLink({
+  href,
+  children,
+}: {
+  href: string;
+  children: ReactNode;
+}) {
   return (
     <Link
       href={href}
@@ -84,7 +102,7 @@ function MoreLink({ href, children }: { href: string; children: ReactNode }) {
   );
 }
 
-function Note({
+export function Note({
   children,
   className,
 }: {
@@ -190,6 +208,34 @@ function MoveCardView({ move }: { move: MoveCard }) {
   );
 }
 
+/** Number, position, size, class: label over value, hairlines between. */
+export function FactsRow({ facts }: { facts: HeaderFact[] }) {
+  if (facts.length === 0) return null;
+  return (
+    <dl className="mt-5 grid grid-cols-2 gap-y-3 border-t pt-4 sm:flex sm:gap-y-0 sm:divide-x">
+      {facts.map((fact) => (
+        <div
+          key={fact.label}
+          className="min-w-0 sm:px-5 sm:first:pl-0 sm:last:pr-0"
+        >
+          <dt className="text-muted-foreground text-[11px] font-semibold tracking-wide uppercase">
+            {fact.label}
+          </dt>
+          <dd className="font-display tabular mt-1 text-2xl leading-none font-extrabold lg:text-[1.75rem]">
+            {fact.full ? (
+              <abbr title={fact.full} className="no-underline">
+                {fact.value}
+              </abbr>
+            ) : (
+              fact.value
+            )}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 function Band({
   data,
   sport,
@@ -202,7 +248,7 @@ function Band({
   const { doc } = data;
   const latest = sport?.recruitments[0];
   const name = playerFullName(doc);
-  // The school they're headed to, or at: a faint mark on the headshot.
+  // The school they're headed to, or at: its logo sits on the headshot's corner.
   const headed =
     latest &&
     (latest.status === "committed" ||
@@ -210,23 +256,17 @@ function Band({
       latest.status === "enrolled")
       ? latest.destination
       : latest?.origin;
-  const watermark = schoolView(data, headed)?.school?.image ?? null;
+  const headedView = schoolView(data, headed);
   const sportLabel = sport ? portalSportLabel(sport.sportSlug) : null;
-  // "Quarterback · Graduate student": the position once, spelled out.
-  const role = [
-    sport
-      ? (positionLabel(sport.sportSlug, sport.position) ?? sport.position)
-      : null,
-    latest?.classAtEntry ? playerClassLabel(latest.classAtEntry) : null,
+  const hometown = playerHometown(doc);
+  const facts = headerFacts(sport, latest);
+  const kicker = [
+    "Transfer Portal",
+    sportLabel,
+    latest ? String(latest.cycleYear) : null,
   ]
     .filter(Boolean)
     .join(" · ");
-  const hometown = playerHometown(doc);
-  const size = sport ? formatSize(sport) : null;
-  const tags = [
-    sportLabel,
-    latest ? `${latest.cycleYear} portal` : null,
-  ].filter((tag): tag is string => Boolean(tag));
 
   return (
     <div className="from-muted/60 to-background border-b bg-gradient-to-b">
@@ -256,72 +296,60 @@ function Band({
           One row on desktop: the player, the move, then share. On phones the
           move card drops under the player and share sits top right.
         */}
-        <div className="relative mt-4 flex flex-col gap-5 lg:flex-row lg:items-start lg:gap-6">
-          <div className="flex min-w-0 flex-1 items-start gap-4 pr-12 lg:gap-6 lg:pr-0">
-            <div className="bg-muted relative aspect-[4/5] w-[5.5rem] shrink-0 overflow-hidden rounded-xl border sm:w-28 lg:w-36">
-              <Image
-                src="/images/player-avatar.svg"
-                alt=""
-                fill
-                sizes="144px"
-                className="object-cover object-bottom"
-                priority
-              />
-              {watermark ? (
-                <CustomImage
-                  image={
-                    watermark as Parameters<typeof CustomImage>[0]["image"]
-                  }
-                  width={96}
-                  height={96}
-                  mode="contain"
-                  alt=""
-                  aria-hidden
-                  className="pointer-events-none absolute right-1.5 bottom-1.5 size-9 opacity-40 sm:size-11 lg:size-14"
-                />
-              ) : null}
-            </div>
-            <div className="min-w-0 pt-0.5">
-              {sportLabel ? (
-                <div className="kicker text-primary">
-                  Transfer Portal · {sportLabel}
+        <div className="relative mt-4 flex flex-col gap-5 lg:flex-row lg:items-start lg:gap-8">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-start gap-4 pr-12 lg:gap-6 lg:pr-0">
+              <div className="relative shrink-0">
+                <div className="from-muted to-muted/40 text-muted-foreground/35 relative aspect-[4/5] w-[5.5rem] overflow-hidden rounded-xl bg-gradient-to-b sm:w-28 lg:w-36">
+                  {/* No headshots yet: a silhouette in theme colors, so it reads as a photo slot in light and dark. */}
+                  <svg
+                    viewBox="0 0 96 120"
+                    className="absolute inset-x-0 bottom-0 w-full"
+                    aria-hidden
+                  >
+                    <circle cx="48" cy="46" r="20" fill="currentColor" />
+                    <path
+                      d="M10 120c2-26 18-42 38-42s36 16 38 42z"
+                      fill="currentColor"
+                    />
+                  </svg>
                 </div>
-              ) : null}
-              <h1 className="font-display sm:text-headline lg:text-headline-lg mt-1 flex flex-wrap items-center gap-x-3 text-[2.1rem] leading-[1.08] font-extrabold">
-                {name}
-                {latest?.isGradTransfer ? (
-                  <GradCap iconClassName="size-7" />
+                {headedView ? (
+                  <SchoolMark
+                    view={headedView}
+                    className="ring-background absolute -right-2.5 -bottom-2.5 size-10 ring-4 lg:size-14"
+                  />
                 ) : null}
-              </h1>
-              {/* The same lines as the player's row on the tracker. */}
-              {role ? (
-                <p className="mt-2 text-sm font-semibold">{role}</p>
-              ) : null}
-              {hometown ? (
-                <p className="text-muted-foreground mt-0.5 text-sm">
-                  <span className="sr-only">From </span>
-                  {hometown}
-                </p>
-              ) : null}
-              {size ? (
-                <p className="tabular mt-0.5 text-sm">
-                  <span className="sr-only">Height and weight: </span>
-                  {size}
-                </p>
-              ) : null}
-              {tags.length ? (
-                <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                  {tags.map((tag) => (
-                    <span
-                      key={tag}
-                      className="bg-muted text-muted-foreground inline-flex h-5 items-center rounded-md px-1.5 text-[10px] font-medium"
-                    >
-                      {tag}
-                    </span>
-                  ))}
-                </div>
-              ) : null}
+              </div>
+              <div className="min-w-0 pt-0.5">
+                {sportLabel ? (
+                  <div className="kicker text-primary">{kicker}</div>
+                ) : null}
+                <h1 className="font-display sm:text-headline lg:text-headline-lg mt-1 flex flex-wrap items-center gap-x-3 text-[2.1rem] leading-[1.08] font-extrabold">
+                  {name}
+                  {latest?.isGradTransfer ? (
+                    <GradCap iconClassName="size-7" />
+                  ) : null}
+                </h1>
+                {headedView || hometown ? (
+                  <p className="text-muted-foreground mt-2 text-sm">
+                    {headedView ? (
+                      <span className="text-foreground font-semibold">
+                        {headedView.name}
+                      </span>
+                    ) : null}
+                    {headedView && hometown ? " · " : null}
+                    {hometown ? (
+                      <span>
+                        <span className="sr-only">From </span>
+                        <span>{hometown}</span>
+                      </span>
+                    ) : null}
+                  </p>
+                ) : null}
+              </div>
             </div>
+            <FactsRow facts={facts} />
           </div>
           {latest ? (
             <div className="lg:w-[400px] lg:shrink-0">
@@ -506,10 +534,166 @@ function Journey({
 const INTEREST_PILLS: Record<string, string> = {
   visited: "border-new/40 text-new",
   visit_scheduled: "bg-secondary text-secondary-foreground border-transparent",
+  coach_visit: "border-new/40 text-new",
 };
 
-/** Offers, contact, and visits: one row per school. */
-function Interest({
+/** How many schools the profile lists before "All N schools". */
+const SCHOOLS_SHOWN = 10;
+
+function InterestPill({ row }: { row: InterestRow }) {
+  if (row.status === "committed") {
+    return <StatusPill status="committed" className="h-5 px-2 text-[10px]" />;
+  }
+  return (
+    <span
+      className={cn(
+        "inline-flex h-5 items-center rounded-full border px-2 text-[10px] font-semibold whitespace-nowrap",
+        INTEREST_PILLS[row.status],
+      )}
+    >
+      {row.label}
+    </span>
+  );
+}
+
+/**
+ * One row per school, strongest first (the order `profileInterest` sorts by).
+ * A school's recruiter and other facts sit under its name: truncated to a
+ * line on the profile, in full on the schools page.
+ */
+export function SchoolsTable({
+  rows,
+  currentCycle,
+  full = false,
+}: {
+  rows: InterestRow[];
+  currentCycle: number | undefined;
+  full?: boolean;
+}) {
+  const line = full ? "" : "sm:truncate";
+  return (
+    <div className="bg-card overflow-hidden rounded-xl border">
+      <table className="w-full table-fixed text-sm">
+        <caption className="sr-only">
+          Schools reported to have offered, contacted, or hosted the player
+        </caption>
+        <thead>
+          <tr className="text-muted-foreground border-b text-left text-[11px] tracking-wide uppercase">
+            <th scope="col" className="h-9 py-2 pr-2 pl-4 font-semibold">
+              School
+            </th>
+            <th
+              scope="col"
+              className="hidden h-9 w-44 p-2 font-semibold sm:table-cell"
+            >
+              Status
+            </th>
+            <th
+              scope="col"
+              className="h-9 w-[4.5rem] py-2 pr-4 pl-2 text-right font-semibold sm:w-28"
+            >
+              Date
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => {
+            const committed = row.status === "committed";
+            return (
+              <tr
+                key={row.key}
+                className={cn(
+                  "border-b last:border-0",
+                  committed && "bg-primary/5",
+                )}
+              >
+                <th
+                  scope="row"
+                  className={cn(
+                    "py-2.5 pr-2 pl-4 text-left font-normal",
+                    committed && "shadow-[inset_3px_0_0_var(--color-primary)]",
+                  )}
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <SchoolMark view={row.view} className="size-8" />
+                    <div className="min-w-0">
+                      <div className={cn("font-semibold", line)}>
+                        {row.view?.name ?? "Undisclosed"}
+                      </div>
+                      {/* Phones: the status sits under the name instead of in its own column. */}
+                      <div className="mt-1 sm:hidden">
+                        <InterestPill row={row} />
+                      </div>
+                      {row.recruitedBy ? (
+                        <div className={cn("mt-0.5 text-xs", line)}>
+                          <span className="text-muted-foreground">
+                            Recruited by{" "}
+                          </span>
+                          <span className="font-medium">{row.recruitedBy}</span>
+                        </div>
+                      ) : null}
+                      {row.detail ? (
+                        <div
+                          className={cn(
+                            "text-muted-foreground mt-0.5 text-xs",
+                            line,
+                          )}
+                        >
+                          {row.detail}
+                        </div>
+                      ) : null}
+                    </div>
+                  </div>
+                </th>
+                <td className="hidden p-2 sm:table-cell">
+                  <InterestPill row={row} />
+                </td>
+                <td className="text-muted-foreground tabular py-2.5 pr-4 pl-2 text-right text-xs whitespace-nowrap">
+                  {row.date}
+                  {row.cycleYear !== currentCycle ? (
+                    <span className="block text-[11px]">
+                      {row.cycleYear} cycle
+                    </span>
+                  ) : null}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export function SchoolsNote() {
+  return (
+    <Note className="mt-2">
+      Only schools named in Redshirt reporting. Not predictions: Redshirt
+      doesn&apos;t forecast commitments.
+    </Note>
+  );
+}
+
+/** "5 schools reported · 1 visited · 2 visits scheduled". */
+export function schoolsSummary(rows: InterestRow[]) {
+  const count = (status: string) =>
+    rows.filter((row) => row.status === status).length;
+  return [
+    `${formatSchoolCount(rows.length)} reported`,
+    count("visited") ? `${count("visited")} visited` : null,
+    count("visit_scheduled")
+      ? `${count("visit_scheduled")} visit${count("visit_scheduled") === 1 ? "" : "s"} scheduled`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/**
+ * Offers, contact, and visits: the strongest ten schools, with links to every
+ * school and every visit when there's more to see.
+ */
+function Schools({
   data,
   sport,
 }: {
@@ -518,89 +702,112 @@ function Interest({
 }) {
   const rows = profileInterest(data, sport);
   if (rows.length === 0) return null;
-  const count = (status: string) =>
-    rows.filter((row) => row.status === status).length;
-  const chips = [
-    `${formatSchoolCount(rows.length)} reported`,
-    count("visited") ? `${count("visited")} visited` : null,
-    count("visit_scheduled")
-      ? `${count("visit_scheduled")} visit${count("visit_scheduled") === 1 ? "" : "s"} scheduled`
-      : null,
-  ].filter((chip): chip is string => chip !== null);
+  const visits = playerVisits(data, sport);
+  const more = rows.length > SCHOOLS_SHOWN;
   return (
     <section>
-      <SectionHead title="Offers & reported interest" />
-      <ul className="mb-2 flex flex-wrap gap-1.5">
-        {chips.map((chip) => (
-          <li
-            key={chip}
-            className="bg-secondary text-secondary-foreground inline-flex h-6 items-center rounded-md px-2 text-xs font-medium"
-          >
-            {chip}
-          </li>
+      <SectionHead
+        title="Schools"
+        action={
+          <span className="text-muted-foreground text-xs">
+            {schoolsSummary(rows)}
+          </span>
+        }
+      />
+      <SchoolsTable
+        rows={rows.slice(0, SCHOOLS_SHOWN)}
+        currentCycle={sport.recruitments[0]?.cycleYear}
+      />
+      {more || visits.total > 0 ? (
+        <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1">
+          {more ? (
+            <MoreLink href={playerSubpagePath(data.doc, "schools")}>
+              All {rows.length} schools
+            </MoreLink>
+          ) : null}
+          {visits.total > 0 ? (
+            <MoreLink href={playerSubpagePath(data.doc, "visits")}>
+              {visits.total} visit{visits.total === 1 ? "" : "s"}
+              {visits.official ? ` · ${visits.official} official` : ""}
+            </MoreLink>
+          ) : null}
+        </div>
+      ) : null}
+      <SchoolsNote />
+    </section>
+  );
+}
+
+function FilmCard({ film }: { film: FilmView }) {
+  const meta = [film.site, film.kind, film.date].filter(Boolean).join(" · ");
+  return (
+    <li>
+      <a
+        href={film.url}
+        target="_blank"
+        rel="noopener noreferrer nofollow"
+        className="bg-card hover:bg-muted/40 group flex h-full items-center gap-3 rounded-xl border p-3 transition-colors"
+      >
+        <span
+          className="bg-primary/10 text-primary flex size-12 shrink-0 items-center justify-center rounded-lg"
+          aria-hidden
+        >
+          <Play className="size-5 fill-current" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="line-clamp-2 text-sm leading-snug font-semibold group-hover:underline">
+            {film.title}
+          </span>
+          <span className="text-muted-foreground mt-0.5 block truncate text-xs">
+            {meta}
+          </span>
+        </span>
+        <ExternalLink
+          className="text-muted-foreground size-4 shrink-0"
+          aria-hidden
+        />
+        <span className="sr-only">(opens {film.site})</span>
+      </a>
+    </li>
+  );
+}
+
+/** Links to film on Hudl, YouTube and the like. We link out; nothing embeds. */
+function Film({ sport }: { sport: PlayerSport }) {
+  const film = (sport.film ?? []).map(filmView);
+  if (film.length === 0) return null;
+  const more = film.length > FILM_SHOWN;
+  return (
+    <section>
+      <SectionHead
+        title="Film"
+        action={
+          <span className="text-muted-foreground text-xs">
+            {film.length} link{film.length === 1 ? "" : "s"} · opens off-site
+          </span>
+        }
+      />
+      <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        {film.slice(0, FILM_SHOWN).map((item) => (
+          <FilmCard key={item.id} film={item} />
         ))}
       </ul>
-      <div className="bg-card overflow-x-auto rounded-xl border">
-        <table className="w-full text-sm">
-          <caption className="sr-only">
-            Schools reported to have offered, contacted, or hosted the player
-          </caption>
-          <thead>
-            <tr className="text-muted-foreground border-b text-left text-[11px] tracking-wide uppercase">
-              <th className="h-9 p-2 pl-4 font-semibold">School</th>
-              <th className="h-9 p-2 font-semibold">Status</th>
-              <th className="h-9 p-2 pr-4 font-semibold md:pr-2">Date</th>
-              <th className="hidden h-9 p-2 pr-4 font-semibold md:table-cell">
-                Detail
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr
-                key={row.key}
-                className="hover:bg-muted/50 border-b last:border-0"
-              >
-                <td className="p-2 pl-4">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <SchoolMark view={row.view} className="size-7" />
-                    <span className="truncate font-medium">
-                      {row.view?.name ?? "Undisclosed"}
-                    </span>
-                  </div>
-                </td>
-                <td className="p-2">
-                  {row.status === "committed" ? (
-                    <StatusPill status="committed" />
-                  ) : (
-                    <span
-                      className={cn(
-                        "inline-flex h-6 items-center rounded-full border px-2.5 text-xs font-medium whitespace-nowrap",
-                        INTEREST_PILLS[row.status],
-                      )}
-                    >
-                      {INTEREST_LABELS[row.status]}
-                    </span>
-                  )}
-                </td>
-                <td className="text-muted-foreground tabular p-2 pr-4 whitespace-nowrap md:pr-2">
-                  {row.date}
-                  {row.cycleYear !== sport.recruitments[0]?.cycleYear ? (
-                    <span className="ml-1 text-[11px]">({row.cycleYear})</span>
-                  ) : null}
-                </td>
-                <td className="text-muted-foreground hidden p-2 pr-4 md:table-cell">
-                  {row.detail}
-                </td>
-              </tr>
+      {more ? (
+        <details className="group mt-2">
+          <summary className="text-primary inline-flex cursor-pointer list-none items-center gap-1 text-sm font-semibold hover:underline [&::-webkit-details-marker]:hidden">
+            All {film.length} film links
+            <ChevronRight
+              className="size-3.5 transition-transform group-open:rotate-90"
+              aria-hidden
+            />
+          </summary>
+          <ul className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {film.slice(FILM_SHOWN).map((item) => (
+              <FilmCard key={item.id} film={item} />
             ))}
-          </tbody>
-        </table>
-      </div>
-      <Note className="mt-2">
-        Only schools named in Redshirt reporting. Not predictions: Redshirt
-        doesn&apos;t forecast commitments.
-      </Note>
+          </ul>
+        </details>
+      ) : null}
     </section>
   );
 }
@@ -803,8 +1010,9 @@ export function PlayerProfile({
               </p>
             ) : (
               <>
+                <Schools data={data} sport={primary} />
+                <Film sport={primary} />
                 <Journey data={data} sport={primary} />
-                <Interest data={data} sport={primary} />
                 <Stories stories={stories} />
               </>
             )}
@@ -849,6 +1057,7 @@ export function PlayerProfileSkeleton() {
             <div className="bg-muted aspect-[4/5] w-28 animate-pulse rounded-xl lg:w-36" />
             <div className="bg-muted h-16 w-72 max-w-full animate-pulse rounded" />
           </div>
+          <div className="bg-muted h-11 w-80 max-w-full animate-pulse rounded" />
           <div className="bg-muted h-28 w-full animate-pulse rounded-xl" />
         </div>
       </div>

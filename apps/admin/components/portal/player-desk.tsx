@@ -1,12 +1,21 @@
 "use client";
 
 import {
+  FILM_KIND_LABELS,
+  FILM_KINDS,
+  FILM_SITE_LABELS,
+  type FilmKind,
   isInterestEventType,
+  isVisitEventType,
+  MAX_FILM_PER_SPORT,
   PLAYER_ID_PROVIDER_LABELS,
   PLAYER_ID_PROVIDERS,
   type PlayerIdProvider,
   playerClassLabel,
   SCHOOL_EVENT_TYPES,
+  VISIT_TYPE_LABELS,
+  VISIT_TYPES,
+  type VisitType,
 } from "@redshirt-sports/db/portal";
 import { Badge } from "@redshirt-sports/ui/components/badge";
 import { Button } from "@redshirt-sports/ui/components/button";
@@ -24,12 +33,14 @@ import { useState, useTransition } from "react";
 
 import {
   addPlayerExternalIdAction,
+  addPlayerFilmAction,
   enterPortal,
   type PortalActionResult,
   type PortalPlayerPage,
   recordPortalMove,
   recordPortalMoves,
   removePlayerExternalIdAction,
+  removePlayerFilmAction,
   savePlayerBio,
   savePlayerSport,
   voidPortalMove,
@@ -63,12 +74,14 @@ type Player = PortalPlayerPage["player"];
 type PlayerSport = Player["sports"][number];
 type Recruitment = PlayerSport["recruitments"][number];
 type Event = Recruitment["events"][number];
+type Film = PlayerSport["film"][number];
 
 const MOVE_TYPES = [
   "offered",
   "contacted",
   "visit_scheduled",
   "visited",
+  "coach_visit",
   "committed",
   "decommitted",
   "signed",
@@ -278,6 +291,17 @@ function EventRow({ playerId, event }: { playerId: number; event: Event }) {
           {EVENT_LABELS[event.type] ?? event.type}
           {event.schoolName ? `: ${event.schoolName}` : ""}
         </span>
+        {event.visitType ? (
+          <Badge variant="outline">
+            {VISIT_TYPE_LABELS[event.visitType as VisitType] ?? event.visitType}
+          </Badge>
+        ) : null}
+        {event.recruiterName ? (
+          <span className="text-muted-foreground text-xs">
+            {event.type === "coach_visit" ? "by" : "recruited by"}{" "}
+            {event.recruiterName}
+          </span>
+        ) : null}
         <span className="text-muted-foreground text-xs">
           {formatDate(event.occurredAt)}
         </span>
@@ -374,13 +398,21 @@ function MoveForm({
   );
   // Offers, contact, and visits often come from several schools at once.
   const [moreSchools, setMoreSchools] = useState<SchoolValue[]>([]);
-  const manySchools = type === "offered" || isInterestEventType(type);
+  // One coach visits at a time, so a coach visit is one school.
+  const manySchools = isInterestEventType(type) && type !== "coach_visit";
   const [occurredAt, setOccurredAt] = useState(localNow());
   const [source, setSource] = useState<SourceValue>(EMPTY_SOURCE);
+  const [recruiterName, setRecruiterName] = useState("");
+  const [visitType, setVisitType] = useState<VisitType | "">("");
+  // Each school has its own recruiter, so the field is for one school at a time.
+  const namesRecruiter = isInterestEventType(type) && moreSchools.length === 0;
+  const coachVisit = type === "coach_visit";
 
   const reset = () => {
     setSchool(EMPTY_SCHOOL);
     setMoreSchools([]);
+    setRecruiterName("");
+    setVisitType("");
     setOccurredAt(localNow());
     setSource(EMPTY_SOURCE);
   };
@@ -410,7 +442,7 @@ function MoveForm({
             ) {
               setSchool(EMPTY_SCHOOL);
             }
-            if (!(nextType === "offered" || isInterestEventType(nextType))) {
+            if (!isInterestEventType(nextType) || nextType === "coach_visit") {
               setMoreSchools([]);
             }
           }}
@@ -448,6 +480,28 @@ function MoveForm({
             + Another school
           </Button>
         ) : null}
+        {isVisitEventType(type) ? (
+          <OptionSelect
+            label="Visit type"
+            value={visitType}
+            onChange={(next) => setVisitType(next as VisitType | "")}
+            className="w-40"
+            options={VISIT_TYPES.map((option) => ({
+              value: option,
+              label: VISIT_TYPE_LABELS[option],
+            }))}
+          />
+        ) : null}
+        {namesRecruiter ? (
+          <TextField
+            label={coachVisit ? "Coach who visited" : "Recruited by (optional)"}
+            placeholder="Their position coach"
+            className="w-56"
+            maxLength={80}
+            value={recruiterName}
+            onChange={setRecruiterName}
+          />
+        ) : null}
         <TextField
           label="When"
           type="datetime-local"
@@ -465,6 +519,7 @@ function MoveForm({
             const base = {
               recruitmentId: recruitment.id,
               type,
+              visitType: isVisitEventType(type) && visitType ? visitType : null,
               occurredAt: localToIso(occurredAt),
               ...sourcePayload(source),
             };
@@ -492,6 +547,7 @@ function MoveForm({
                       playerId,
                       move: {
                         ...base,
+                        recruiterName: namesRecruiter ? recruiterName : null,
                         school: needsSchool(type)
                           ? {
                               schoolId: school.schoolId,
@@ -610,6 +666,141 @@ function EnterPortalForm({
   );
 }
 
+/** Links to film elsewhere. Published: the site links out, never embeds. */
+function FilmList({
+  playerId,
+  sport,
+}: {
+  playerId: number;
+  sport: PlayerSport;
+}) {
+  const { pending, run } = useRunner();
+  const [url, setUrl] = useState("");
+  const [title, setTitle] = useState("");
+  const [kind, setKind] = useState<FilmKind>("highlights");
+  const [postedOn, setPostedOn] = useState("");
+  const full = sport.film.length >= MAX_FILM_PER_SPORT;
+  const reset = () => {
+    setUrl("");
+    setTitle("");
+    setKind("highlights");
+    setPostedOn("");
+  };
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div>
+        <p className="text-sm font-medium">Film</p>
+        <p className="text-muted-foreground text-xs">
+          Hudl, YouTube, X, Instagram, MaxPreps, or Vimeo. The site links out to
+          them. Up to {MAX_FILM_PER_SPORT}.
+        </p>
+      </div>
+      {sport.film.length > 0 ? (
+        <ul className="flex flex-col divide-y rounded-md border text-sm">
+          {sport.film.map((film: Film) => (
+            <li
+              key={film.id}
+              className="flex items-center justify-between gap-3 px-3 py-2"
+            >
+              <span className="min-w-0">
+                <a
+                  href={film.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="block truncate font-medium hover:underline"
+                >
+                  {film.title}
+                </a>
+                <span className="text-muted-foreground text-xs">
+                  {FILM_SITE_LABELS[film.site]} · {FILM_KIND_LABELS[film.kind]}
+                  {film.postedOn ? ` · ${film.postedOn}` : ""}
+                </span>
+              </span>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={pending}
+                aria-label={`Remove film ${film.title}`}
+                onClick={() =>
+                  run(() => removePlayerFilmAction({ playerId, id: film.id }))
+                }
+              >
+                Remove
+              </Button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {full ? null : (
+        <form
+          className="flex flex-wrap items-end gap-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            run(
+              () =>
+                addPlayerFilmAction({
+                  playerId,
+                  film: {
+                    playerSportId: sport.id,
+                    url,
+                    title,
+                    kind,
+                    postedOn,
+                  },
+                }),
+              reset,
+            );
+          }}
+        >
+          <TextField
+            label="Link"
+            type="url"
+            placeholder="https://"
+            value={url}
+            onChange={setUrl}
+            className="w-72"
+            maxLength={500}
+            autoComplete="off"
+          />
+          <TextField
+            label="Title"
+            value={title}
+            onChange={setTitle}
+            className="w-64"
+            maxLength={120}
+          />
+          <OptionSelect
+            label="Kind"
+            value={kind}
+            onChange={(next) => setKind(next as FilmKind)}
+            allowNone={false}
+            className="w-36"
+            options={FILM_KINDS.map((option) => ({
+              value: option,
+              label: FILM_KIND_LABELS[option],
+            }))}
+          />
+          <TextField
+            label="Posted"
+            type="date"
+            value={postedOn}
+            onChange={setPostedOn}
+            className="w-40"
+          />
+          <Button
+            size="sm"
+            type="submit"
+            disabled={pending || !url.trim() || !title.trim()}
+          >
+            Add film
+          </Button>
+        </form>
+      )}
+    </div>
+  );
+}
+
 function SportCard({
   player,
   sport,
@@ -624,6 +815,7 @@ function SportCard({
   const [position, setPosition] = useState(asText(sport.position));
   const [heightIn, setHeightIn] = useState(asText(sport.heightIn));
   const [weightLb, setWeightLb] = useState(asText(sport.weightLb));
+  const [jerseyNumber, setJerseyNumber] = useState(asText(sport.jerseyNumber));
   const current = sport.enrollments.find((row) => row.endYear === null);
   const hasOpen = sport.recruitments.some((row) => row.closedAt === null);
 
@@ -660,6 +852,14 @@ function SportCard({
             value={weightLb}
             onChange={setWeightLb}
           />
+          <TextField
+            label="Number"
+            inputMode="numeric"
+            className="w-20"
+            maxLength={2}
+            value={jerseyNumber}
+            onChange={setJerseyNumber}
+          />
           <Button
             size="sm"
             variant="outline"
@@ -673,6 +873,7 @@ function SportCard({
                     position: position || null,
                     heightIn,
                     weightLb,
+                    jerseyNumber,
                   },
                 }),
               )
@@ -681,6 +882,8 @@ function SportCard({
             Save
           </Button>
         </div>
+
+        <FilmList playerId={player.id} sport={sport} />
 
         {sport.recruitments.map((recruitment) => (
           <RecruitmentBlock

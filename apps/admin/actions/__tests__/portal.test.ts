@@ -12,6 +12,8 @@ const db = vi.hoisted(() => {
   return {
     PortalWriteError,
     addPlayerExternalId: vi.fn(),
+    addPlayerFilm: vi.fn(),
+    removePlayerFilm: vi.fn(),
     listPlayerExternalIds: vi.fn(),
     removePlayerExternalId: vi.fn(),
     previewMergeIdConflicts: vi.fn(),
@@ -76,6 +78,7 @@ vi.mock("@sentry/nextjs", () => ({
 
 import {
   addPlayerExternalIdAction,
+  addPlayerFilmAction,
   createPortalPlayerAction,
   dismissPortalDuplicate,
   enterPortal,
@@ -93,6 +96,7 @@ import {
   recordPortalMove,
   recordPortalMoves,
   removePlayerExternalIdAction,
+  removePlayerFilmAction,
   reviewSubmission,
   savePlayerBio,
   savePlayerSport,
@@ -488,6 +492,76 @@ describe("portal admin actions", () => {
       );
     });
 
+    it("names a recruiter on an offer, contact, or visit only", async () => {
+      const offer = {
+        recruitmentId: 7,
+        type: "offered",
+        occurredAt: "2026-11-05T17:00:00.000Z",
+        school: { schoolId: "school-boise" },
+        recruiterName: "  Dan Hawkins ",
+      };
+      expect((await recordPortalMove({ playerId: 1, move: offer })).ok).toBe(
+        true,
+      );
+      expect(db.recordRecruitmentEvent).toHaveBeenLastCalledWith(
+        expect.objectContaining({ recruiterName: "Dan Hawkins" }),
+      );
+      // Blank is "not reported".
+      await recordPortalMove({
+        playerId: 1,
+        move: { ...offer, recruiterName: "" },
+      });
+      expect(db.recordRecruitmentEvent).toHaveBeenLastCalledWith(
+        expect.objectContaining({ recruiterName: null }),
+      );
+      const calls = db.recordRecruitmentEvent.mock.calls.length;
+      for (const bad of [
+        { ...offer, type: "committed" },
+        { ...offer, recruiterName: "x".repeat(81) },
+      ]) {
+        expect((await recordPortalMove({ playerId: 1, move: bad })).ok).toBe(
+          false,
+        );
+      }
+      expect(db.recordRecruitmentEvent).toHaveBeenCalledTimes(calls);
+    });
+
+    it("types a campus visit and requires the coach on a coach visit", async () => {
+      const visit = {
+        recruitmentId: 7,
+        type: "visited",
+        occurredAt: "2026-11-05T17:00:00.000Z",
+        school: { schoolId: "school-boise" },
+        visitType: "official",
+      };
+      expect((await recordPortalMove({ playerId: 1, move: visit })).ok).toBe(
+        true,
+      );
+      expect(db.recordRecruitmentEvent).toHaveBeenLastCalledWith(
+        expect.objectContaining({ visitType: "official" }),
+      );
+      const coachVisit = {
+        ...visit,
+        type: "coach_visit",
+        visitType: null,
+        recruiterName: "Pat Lane",
+      };
+      expect(
+        (await recordPortalMove({ playerId: 1, move: coachVisit })).ok,
+      ).toBe(true);
+      const calls = db.recordRecruitmentEvent.mock.calls.length;
+      for (const bad of [
+        { ...visit, type: "offered" },
+        { ...visit, visitType: "virtual" },
+        { ...coachVisit, recruiterName: "" },
+      ]) {
+        expect((await recordPortalMove({ playerId: 1, move: bad })).ok).toBe(
+          false,
+        );
+      }
+      expect(db.recordRecruitmentEvent).toHaveBeenCalledTimes(calls);
+    });
+
     it("records visits and contact, and never a story link", async () => {
       // Articles reach the player page through Studio tags, not the desk.
       const move = {
@@ -575,9 +649,35 @@ describe("portal admin actions", () => {
       expect((await savePlayerSport(sport)).ok).toBe(true);
       expect(db.updatePlayerSport).toHaveBeenCalledWith(
         expect.objectContaining({
-          attributes: { position: "WR", heightIn: null, weightLb: 190 },
+          attributes: {
+            position: "WR",
+            heightIn: null,
+            weightLb: 190,
+            jerseyNumber: null,
+          },
         }),
       );
+      expect(
+        (
+          await savePlayerSport({
+            ...sport,
+            attributes: { ...sport.attributes, jerseyNumber: "7" },
+          })
+        ).ok,
+      ).toBe(true);
+      expect(db.updatePlayerSport).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          attributes: expect.objectContaining({ jerseyNumber: 7 }),
+        }),
+      );
+      expect(
+        (
+          await savePlayerSport({
+            ...sport,
+            attributes: { ...sport.attributes, jerseyNumber: "100" },
+          })
+        ).ok,
+      ).toBe(false);
       expect((await savePlayerSport({ ...sport, playerId: "z" })).ok).toBe(
         false,
       );
@@ -588,6 +688,68 @@ describe("portal admin actions", () => {
       ).toBe(false);
       db.updatePlayerSport.mockRejectedValueOnce(new Error("boom"));
       expect((await savePlayerSport(sport)).ok).toBe(false);
+    });
+  });
+
+  describe("film", () => {
+    const film = {
+      playerSportId: "3",
+      url: " https://www.hudl.com/video/3/1/abc ",
+      title: " Senior highlights ",
+      kind: "highlights",
+      postedOn: "2026-11-17",
+    };
+
+    it("adds a film link on a site we link to", async () => {
+      const result = await addPlayerFilmAction({ playerId: "4", film });
+      expect(result).toMatchObject({ ok: true, playerId: 4 });
+      expect(db.addPlayerFilm).toHaveBeenCalledWith(
+        expect.objectContaining({
+          playerId: 4,
+          playerSportId: 3,
+          url: "https://www.hudl.com/video/3/1/abc",
+          title: "Senior highlights",
+          kind: "highlights",
+          postedOn: "2026-11-17",
+        }),
+      );
+    });
+
+    it("refuses http, other sites, blanks, and future dates", async () => {
+      for (const bad of [
+        { ...film, url: "http://www.hudl.com/video/1" },
+        { ...film, url: "https://example.org/video/1" },
+        { ...film, url: "" },
+        { ...film, title: "" },
+        { ...film, kind: "trailer" },
+        { ...film, postedOn: "2999-01-01" },
+      ]) {
+        const result = await addPlayerFilmAction({ playerId: 4, film: bad });
+        expect(result.ok).toBe(false);
+      }
+      expect(db.addPlayerFilm).not.toHaveBeenCalled();
+    });
+
+    it("reports a rule the database refused", async () => {
+      db.addPlayerFilm.mockRejectedValueOnce(
+        new db.PortalWriteError("film_exists", "Already has it."),
+      );
+      expect(await addPlayerFilmAction({ playerId: 4, film })).toMatchObject({
+        ok: false,
+        message: "Already has it.",
+      });
+    });
+
+    it("removes a film link", async () => {
+      expect(
+        (await removePlayerFilmAction({ playerId: "4", id: "9" })).ok,
+      ).toBe(true);
+      expect(db.removePlayerFilm).toHaveBeenCalledWith(
+        expect.objectContaining({ playerId: 4, id: 9 }),
+      );
+      expect((await removePlayerFilmAction({ playerId: 4, id: "x" })).ok).toBe(
+        false,
+      );
     });
   });
 
