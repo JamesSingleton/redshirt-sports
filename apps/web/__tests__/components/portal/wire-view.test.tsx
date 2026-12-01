@@ -10,6 +10,7 @@ import { WireView } from "@/components/portal/wire-view";
 import { wireData, wireRow } from "../../helpers/portal-wire";
 
 const scope = {
+  kind: "transfer" as const,
   sport: "football",
   sports: [{ slug: "football", label: "Football" }],
   year: 2026,
@@ -477,5 +478,103 @@ describe("WireView", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("No players")).toBeInTheDocument();
     expect(screen.queryByRole("navigation", { name: "Pages" })).toBeNull();
+  });
+
+  describe("recruiting", () => {
+    const recruits = () =>
+      wireData([
+        wireRow({
+          eventId: 3,
+          recruitmentId: 3,
+          firstName: "Kai",
+          lastName: "Morgan",
+          status: "entered",
+          origin: {},
+          destination: undefined,
+          highSchoolName: "Sentinel",
+          classAtEntry: undefined,
+        }),
+        wireRow({
+          eventId: 2,
+          recruitmentId: 2,
+          firstName: "Ty",
+          lastName: "Reed",
+          type: "committed",
+          status: "committed",
+          origin: {},
+          destination: { schoolId: "boise" },
+          classAtEntry: undefined,
+        }),
+        wireRow({
+          eventId: 1,
+          recruitmentId: 1,
+          firstName: "Bo",
+          lastName: "Lane",
+          type: "withdrew",
+          status: "withdrawn",
+          origin: {},
+          destination: undefined,
+          classAtEntry: undefined,
+        }),
+      ]);
+
+    const renderRecruits = (data = recruits()) => {
+      const players = filterWirePlayers(data, EMPTY_FILTERS);
+      return render(
+        <WireView
+          initial={data}
+          initialCounts={wireCounts(players)}
+          totalPlayers={players.length}
+          jsonUrl="/api/x"
+          scope={{ ...scope, kind: "high_school", year: 2027 }}
+        />,
+      );
+    };
+
+    it("speaks recruiting: uncommitted, no grad transfers, no college classes", () => {
+      renderRecruits();
+      const board = screen.getByRole("region", { name: /so far/ });
+      expect(board).toHaveTextContent("Recruits");
+      expect(board).toHaveTextContent("Uncommitted");
+      expect(board).not.toHaveTextContent("Still in portal");
+      expect(screen.queryByText("Grad transfers")).toBeNull();
+      expect(screen.queryByRole("combobox", { name: "Classes" })).toBeNull();
+      expect(screen.queryByText(/Grad transfer/)).toBeNull();
+      expect(screen.getByText("Committed to")).toBeInTheDocument();
+      expect(
+        within(screen.getByRole("list", { name: "Legend" })).getByText(
+          "Uncommitted",
+        ),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText(/not every recruit in the class/),
+      ).toBeInTheDocument();
+    });
+
+    it("shows where each recruit is headed, not a school they're leaving", () => {
+      renderRecruits();
+      const [kai, ty] = rows();
+      expect(kai).toHaveTextContent("Uncommitted");
+      expect(
+        within(kai!).getByRole("img", { name: "Uncommitted" }),
+      ).toBeInTheDocument();
+      expect(ty).toHaveTextContent("Committed");
+      expect(
+        within(ty!).getByRole("img", { name: /^Committed to / }),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole("img", { name: /School path/ })).toBeNull();
+      // Stopped being recruited: no school to show.
+      const bo = rows()[2]!;
+      expect(
+        within(bo).getByRole("img", { name: "Uncommitted" }),
+      ).toBeInTheDocument();
+    });
+
+    it("says so when the class has no recruits yet", () => {
+      renderRecruits(wireData([]));
+      expect(
+        screen.getByText("No recruits in this class yet."),
+      ).toBeInTheDocument();
+    });
   });
 });

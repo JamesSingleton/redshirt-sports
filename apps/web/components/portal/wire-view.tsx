@@ -72,10 +72,11 @@ import {
   playerOrigin,
   schoolView,
   share,
+  statusTabs,
+  TRACKER_COPY,
+  type TrackerKind,
   WIRE_SORTS,
   WIRE_STATUS_CLASSES,
-  WIRE_STATUS_LABELS,
-  WIRE_STATUS_TABS,
   type WireCounts,
   type WireFilters,
   type WirePlayer,
@@ -111,8 +112,8 @@ const headLabel =
 
 // ---------- Rows ----------
 
-/** What the marks on each row mean. */
-function Legend() {
+/** What the marks on each row mean. A recruit's row has no grad cap and no school they're leaving. */
+function Legend({ kind }: { kind: TrackerKind }) {
   const tile =
     "flex size-5 items-center justify-center rounded border bg-white text-[9px] font-bold text-neutral-500";
   return (
@@ -120,16 +121,20 @@ function Legend() {
       className="text-muted-foreground flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px]"
       aria-label="Legend"
     >
-      <li className="flex items-center gap-1.5">
-        <GraduationCap className="size-3.5" aria-hidden />
-        Grad transfer
-      </li>
-      <li className="flex items-center gap-1.5">
-        <span className={cn(tile, "opacity-50")} aria-hidden />
-        <PathArrow />
-        <span className={tile} aria-hidden />
-        Last school faded, new school full
-      </li>
+      {kind === "transfer" ? (
+        <>
+          <li className="flex items-center gap-1.5">
+            <GraduationCap className="size-3.5" aria-hidden />
+            Grad transfer
+          </li>
+          <li className="flex items-center gap-1.5">
+            <span className={cn(tile, "opacity-50")} aria-hidden />
+            <PathArrow />
+            <span className={tile} aria-hidden />
+            Last school faded, new school full
+          </li>
+        </>
+      ) : null}
       <li className="flex items-center gap-1.5">
         <span
           className="border-muted-foreground/40 text-muted-foreground flex size-5 items-center justify-center rounded border border-dashed text-[10px] font-bold"
@@ -137,7 +142,7 @@ function Legend() {
         >
           ?
         </span>
-        Undecided
+        {kind === "high_school" ? "Uncommitted" : "Undecided"}
       </li>
     </ul>
   );
@@ -146,11 +151,14 @@ function Legend() {
 function PlayerRow({
   data,
   player,
+  kind,
 }: {
   data: PortalWireData;
   player: WirePlayer;
+  kind: TrackerKind;
 }) {
   const row: PublishedWireRow = player.latest;
+  const recruit = kind === "high_school";
   const withdrew = row.status === "withdrawn";
   const from = schoolView(data, row.origin);
   const to = schoolView(data, row.destination);
@@ -162,12 +170,16 @@ function PlayerRow({
   const earlier = (row.path ?? [])
     .map((stop) => schoolView(data, stop))
     .filter((view): view is WireSchoolView => view !== null);
-  const path = `School path: ${[
-    ...earlier.map((view) => view.name),
-    ...(withdrew
-      ? [`returning to ${from?.name ?? "their school"}`]
-      : [from?.name ?? "unknown", to?.name ?? "undecided"]),
-  ].join(" → ")}`;
+  const path = recruit
+    ? to && !withdrew
+      ? `Committed to ${to.name}`
+      : "Uncommitted"
+    : `School path: ${[
+        ...earlier.map((view) => view.name),
+        ...(withdrew
+          ? [`returning to ${from?.name ?? "their school"}`]
+          : [from?.name ?? "unknown", to?.name ?? "undecided"]),
+      ].join(" → ")}`;
 
   return (
     <li
@@ -226,7 +238,7 @@ function PlayerRow({
             WIRE_STATUS_CLASSES[row.status],
           )}
         >
-          {WIRE_STATUS_LABELS[row.status]}
+          {TRACKER_COPY[kind].statusLabels[row.status]}
         </span>
         <span className="text-muted-foreground tabular text-[11px]">
           <span className="@min-[40rem]/portal:hidden">
@@ -251,7 +263,10 @@ function PlayerRow({
               <PathArrow />
             </Fragment>
           ))}
-          {withdrew ? (
+          {recruit ? (
+            // A recruit leaves a high school, not a college: just where they're headed.
+            <SchoolTile view={withdrew ? null : to} caption={caption} />
+          ) : withdrew ? (
             <SchoolTile view={from} caption={caption} />
           ) : (
             <>
@@ -354,17 +369,20 @@ function Tally({
 function Scoreboard({
   counts,
   scopeLabel,
+  kind,
 }: {
   counts: WireCounts;
   scopeLabel: string;
+  kind: TrackerKind;
 }) {
+  const copy = TRACKER_COPY[kind];
   return (
     <section
       aria-label={`${scopeLabel} so far`}
       className="flex flex-col gap-4"
     >
       <dl className="grid grid-cols-2 gap-y-4 sm:flex sm:divide-x">
-        <Tally label="Entered" value={counts.all} />
+        <Tally label={copy.tallies.all} value={counts.all} />
         <Tally
           label="Committed"
           value={counts.committed}
@@ -372,7 +390,7 @@ function Scoreboard({
           dot="bg-new"
         />
         <Tally
-          label="Still in portal"
+          label={copy.tallies.entered}
           value={counts.entered}
           note={share(counts.entered, counts.all)}
           dot="bg-up"
@@ -409,6 +427,7 @@ export function WireView({
   jsonUrl: string;
   scope: WireScopeProps;
 }) {
+  const copy = TRACKER_COPY[scope.kind];
   const gradId = useId();
   const listRef = useRef<HTMLDivElement>(null);
   const complete =
@@ -497,12 +516,13 @@ export function WireView({
     value: item.code,
     label: item.code,
   }));
-  const statusOptions = WIRE_STATUS_TABS.filter((tab) => tab.value).map(
-    (tab) => ({
+  const tabs = statusTabs(scope.kind);
+  const statusOptions = tabs
+    .filter((tab) => tab.value)
+    .map((tab) => ({
       value: tab.value,
       label: `${tab.label} · ${counts[tab.value as keyof WireCounts].toLocaleString("en-US")}`,
-    }),
-  );
+    }));
   const divisionOptions = levels.map((level) => ({
     value: level.slug,
     label: level.name,
@@ -547,15 +567,20 @@ export function WireView({
       onOpen={loadAll}
       className={className}
     />,
-    <FilterSelect
-      key="class"
-      label="Classes"
-      value={filters.playerClass}
-      onChange={(playerClass) => set({ playerClass })}
-      options={classes}
-      onOpen={loadAll}
-      className={className}
-    />,
+    // College classes are a transfer's; a recruit's class is the page itself.
+    ...(copy.transferFilters
+      ? [
+          <FilterSelect
+            key="class"
+            label="Classes"
+            value={filters.playerClass}
+            onChange={(playerClass) => set({ playerClass })}
+            options={classes}
+            onOpen={loadAll}
+            className={className}
+          />,
+        ]
+      : []),
   ];
 
   type Chip = { key: string; label: string; clear: Partial<WireFilters> };
@@ -565,7 +590,7 @@ export function WireView({
       key: "status",
       label:
         // `filtersFromSearch` only lets known statuses through.
-        WIRE_STATUS_TABS.find((tab) => tab.value === filters.status)!.label,
+        tabs.find((tab) => tab.value === filters.status)!.label,
       clear: { status: "" },
     });
   }
@@ -657,6 +682,7 @@ export function WireView({
       <Scoreboard
         counts={counts}
         scopeLabel={`${levelName ?? sportLabel} ${scope.year}`}
+        kind={scope.kind}
       />
       <div className="bg-card mt-2 grid grid-cols-[minmax(0,1fr)] gap-3 rounded-xl border p-3 shadow-xs">
         {/* One row of filters from tablets up: a modest search, every
@@ -680,7 +706,7 @@ export function WireView({
           </div>
           <div className="hidden md:contents">
             {controls()}
-            {gradToggle("row")}
+            {copy.transferFilters ? gradToggle("row") : null}
             <span className="ml-auto flex items-center gap-2 text-xs">
               <span className="text-muted-foreground">Sort</span>
               {sortSelect()}
@@ -715,7 +741,7 @@ export function WireView({
               </DrawerHeader>
               <div className="grid gap-2 px-4 pb-6">
                 {controls("w-full max-w-none")}
-                {gradToggle("sheet")}
+                {copy.transferFilters ? gradToggle("sheet") : null}
               </div>
             </DrawerContent>
           </Drawer>
@@ -756,7 +782,7 @@ export function WireView({
         </div>
       </div>
 
-      <Legend />
+      <Legend kind={scope.kind} />
 
       <div ref={listRef} className="@container/portal grid scroll-mt-24 gap-2">
         <div
@@ -770,14 +796,14 @@ export function WireView({
           <div className={cn(headLabel, "[grid-area:pos]")}>Pos</div>
           <div className={cn(headLabel, "[grid-area:status]")}>Status</div>
           <div className={cn(headLabel, "[grid-area:chain]")}>
-            Last <span className="tracking-normal">→</span> New
+            {copy.chainHead}
           </div>
         </div>
 
         {visible.length === 0 ? (
           <p className="text-muted-foreground rounded-xl border border-dashed py-12 text-center text-sm">
             {totalPlayers === 0
-              ? "No one has entered the portal yet this cycle."
+              ? copy.empty
               : "No players match these filters."}
           </p>
         ) : (
@@ -787,6 +813,7 @@ export function WireView({
                 key={player.recruitmentId}
                 data={data}
                 player={player}
+                kind={scope.kind}
               />
             ))}
           </ol>
@@ -795,7 +822,7 @@ export function WireView({
 
       <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
         <Info className="size-3.5 shrink-0" aria-hidden />
-        Maintained from Redshirt Sports reporting, not every portal entry.
+        {copy.footnote}
       </p>
 
       {pages > 1 ? (

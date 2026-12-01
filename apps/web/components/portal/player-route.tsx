@@ -9,7 +9,6 @@ import type { HomePost } from "@/components/home/home-page-content";
 import { LiveAdSlot } from "@/components/live-ad-slot";
 import { FilmSubmitForm } from "@/components/portal/film-submit-form";
 import {
-  isHighSchool,
   playerFullName,
   playerPageDescription,
   playerPageTitle,
@@ -94,18 +93,14 @@ export async function PlayerRoute({ params }: { params: PlayerParams }) {
   // and links to the tracker at its bare URL when the cycle is current.
   const [primary] = sportsByActivity(data.doc);
   const latest = primary?.recruitments[0];
-  // The sidebar's lists come from the transfer tracker; a high school
-  // recruit has none until the recruiting tracker exists.
-  const tracked =
-    primary &&
-    latest &&
-    isPortalSport(primary.sportSlug) &&
-    !isHighSchool(latest);
+  // The sidebar's lists come from the tracker for the latest recruitment's
+  // kind: the transfer portal's, or recruiting's (only shown once public).
+  const tracked = primary && latest && isPortalSport(primary.sportSlug);
   const [sidebar, storiesResponse] = await Promise.all([
     tracked
       ? Promise.all([
-          getCachedPortalWire(primary.sportSlug, latest.cycleYear),
-          getCachedPortalCycles(primary.sportSlug),
+          getCachedPortalWire(primary.sportSlug, latest.cycleYear, latest.kind),
+          getCachedPortalCycles(primary.sportSlug, latest.kind),
         ]).then(([wire, cycles]) =>
           wire ? { wire, currentCycle: cycles.current } : null,
         )

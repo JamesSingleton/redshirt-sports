@@ -43,6 +43,64 @@ export const WIRE_STATUS_CLASSES: Record<PublishedWireRow["status"], string> = {
   withdrawn: "border-border bg-muted text-muted-foreground",
 };
 
+// ---------- Trackers ----------
+
+/** The two trackers: the transfer portal, and high school recruiting. */
+export type TrackerKind = "transfer" | "high_school";
+
+/** Each tracker's URL segment under `/college/<sport>/`. */
+export const TRACKER_SEGMENTS: Record<TrackerKind, string> = {
+  transfer: "transfer-portal",
+  high_school: "recruiting",
+};
+
+export interface TrackerCopy {
+  /** "Transfer Portal", "Recruiting": the breadcrumb and the h1's second line. */
+  name: string;
+  /** Status words where they differ from the portal's. */
+  statusLabels: Record<PublishedWireRow["status"], string>;
+  /** The scoreboard's tallies. */
+  tallies: { all: string; entered: string };
+  /** What a row's school chain is headed: "Last → New". */
+  chainHead: string;
+  /** Grad transfers, college classes: transfer-only filters. */
+  transferFilters: boolean;
+  empty: string;
+  footnote: string;
+}
+
+export const TRACKER_COPY: Record<TrackerKind, TrackerCopy> = {
+  transfer: {
+    name: "Transfer Portal",
+    statusLabels: WIRE_STATUS_LABELS,
+    tallies: { all: "Entered", entered: "Still in portal" },
+    chainHead: "Last → New",
+    transferFilters: true,
+    empty: "No one has entered the portal yet this cycle.",
+    footnote:
+      "Maintained from Redshirt Sports reporting, not every portal entry.",
+  },
+  high_school: {
+    name: "Recruiting",
+    // A recruit isn't "entered" anywhere: until they commit, they're uncommitted.
+    statusLabels: { ...WIRE_STATUS_LABELS, entered: "Uncommitted" },
+    tallies: { all: "Recruits", entered: "Uncommitted" },
+    chainHead: "Committed to",
+    transferFilters: false,
+    empty: "No recruits in this class yet.",
+    footnote:
+      "Maintained from Redshirt Sports reporting, not every recruit in the class.",
+  },
+};
+
+/** The status tabs with a tracker's words: "Uncommitted" for recruits. */
+export function statusTabs(kind: TrackerKind) {
+  const labels = TRACKER_COPY[kind].statusLabels;
+  return WIRE_STATUS_TABS.map((tab) =>
+    tab.value ? { ...tab, label: labels[tab.value] } : tab,
+  );
+}
+
 // ---------- Formatting ----------
 
 /** Short sport names for the headline and the sport picker. */

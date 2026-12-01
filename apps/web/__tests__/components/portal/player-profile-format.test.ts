@@ -499,3 +499,39 @@ describe("sidebar", () => {
     expect(nowhere[1]!.players[0]!.line).toBe("QB · Undisclosed → undecided");
   });
 });
+
+describe("a recruit's sidebar", () => {
+  it("lists others at the position in the class, by high school", () => {
+    const wire = wireData([
+      wireRow({
+        eventId: 7,
+        recruitmentId: 7,
+        playerId: 200,
+        slug: "bo-lane",
+        firstName: "Bo",
+        lastName: "Lane",
+        position: "QB",
+        status: "withdrawn",
+        type: "withdrew",
+        origin: {},
+        highSchoolName: "Hellgate",
+      }),
+    ]);
+    const sport = playerSport();
+    const recruiting = recruitment({
+      kind: "high_school",
+      cycleYear: 2027,
+      origin: {},
+    });
+    const [list] = sideLists(wire, playerDoc(), sport, recruiting, 2027);
+    expect(list).toMatchObject({
+      title: "More quarterbacks in the class",
+      link: { href: "/college/football/recruiting?pos=QB" },
+    });
+    expect(list!.players[0]).toMatchObject({
+      line: "QB · Hellgate",
+      status: "withdrawn",
+    });
+    expect(list!.players[0]).not.toHaveProperty("statusLabel");
+  });
+});

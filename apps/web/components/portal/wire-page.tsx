@@ -15,6 +15,8 @@ import {
   groupWirePlayers,
   playerName,
   portalSportLabel,
+  TRACKER_COPY,
+  type TrackerKind,
   wireCounts,
 } from "@/components/portal/wire-format";
 import { WireScope } from "@/components/portal/wire-scope";
@@ -32,28 +34,43 @@ import { sportHubPath, sportNavLabel } from "@/lib/sport-nav";
 
 export { portalSportLabel };
 
-export function portalWireTitle(sport: string, cycleYear: number) {
-  return `${sportNavLabel(sport, sport)} Transfer Portal ${cycleYear}`;
+export function portalWireTitle(
+  sport: string,
+  cycleYear: number,
+  kind: TrackerKind = "transfer",
+) {
+  return kind === "high_school"
+    ? `${sportNavLabel(sport, sport)} Recruiting: Class of ${cycleYear}`
+    : `${sportNavLabel(sport, sport)} Transfer Portal ${cycleYear}`;
 }
 
 /** The page description, shared by the metadata and the JSON-LD. */
-export function portalWireDescription(sport: string, cycleYear: number) {
-  return `Every ${sportNavLabel(sport, sport)} player in the ${cycleYear} transfer portal: who entered, who committed where, and who withdrew.`;
+export function portalWireDescription(
+  sport: string,
+  cycleYear: number,
+  kind: TrackerKind = "transfer",
+) {
+  return kind === "high_school"
+    ? `Every ${sportNavLabel(sport, sport)} recruit in the class of ${cycleYear} we track: who's uncommitted, and who committed where.`
+    : `Every ${sportNavLabel(sport, sport)} player in the ${cycleYear} transfer portal: who entered, who committed where, and who withdrew.`;
 }
 
 /**
- * One sport's portal tracker for one cycle. `cycleYear` is null on the bare
- * `/transfer-portal` URL, which shows the newest cycle.
+ * One sport's tracker for one cycle: the transfer portal's, or high school
+ * recruiting's (a cycle there is a class). `cycleYear` is null on the bare
+ * URL, which shows the newest cycle.
  */
 export async function WirePage({
   sport,
   cycleYear,
+  kind = "transfer",
 }: {
   sport: string;
   cycleYear: number | null;
+  kind?: TrackerKind;
 }) {
   if (!isPortalSport(sport)) notFound();
-  const { cycles, current } = await getCachedPortalCycles(sport);
+  const { cycles, current } = await getCachedPortalCycles(sport, kind);
   const year = cycleYear ?? current;
   // A past cycle with nothing published isn't a page.
   if (
@@ -63,11 +80,13 @@ export async function WirePage({
   ) {
     notFound();
   }
-  const wire = await getCachedPortalWire(sport, year);
+  const wire = await getCachedPortalWire(sport, year, kind);
   if (!wire) notFound();
 
   const years = [...new Set([current, ...cycles])].sort((a, b) => b - a);
+  const copy = TRACKER_COPY[kind];
   const scope = {
+    kind,
     sport,
     sports: PORTAL_SPORT_SLUGS.map((slug) => ({
       slug,
@@ -78,7 +97,7 @@ export async function WirePage({
     currentYear: current,
   };
 
-  const path = portalWirePath(sport, cycleYear ?? undefined);
+  const path = portalWirePath(sport, cycleYear ?? undefined, kind);
   const sportLabel = sportNavLabel(sport, sport);
   const first = sliceWire(wire, WIRE_FIRST_PLAYERS);
   // The players the page renders, newest first, as the page's item list.
@@ -97,18 +116,18 @@ export async function WirePage({
   return (
     <div className="pb-12">
       <JsonLdScript
-        id={`portal-wire-${sport}-${year}`}
+        id={`${kind === "high_school" ? "recruiting" : "portal-wire"}-${sport}-${year}`}
         data={buildIndexedPageJsonLd({
           pageType: "CollectionPage",
-          name: portalWireTitle(sport, year),
-          description: portalWireDescription(sport, year),
+          name: portalWireTitle(sport, year, kind),
+          description: portalWireDescription(sport, year, kind),
           path,
           items,
           breadcrumbs: [
             { name: "Home", path: "/" },
             { name: "College", path: "/college/news" },
             { name: sportLabel, path: sportHubPath(sport) },
-            { name: "Transfer Portal", path: portalWirePath(sport) },
+            { name: copy.name, path: portalWirePath(sport, undefined, kind) },
             ...(cycleYear === null ? [] : [{ name: String(year), path }]),
           ],
         })}
@@ -122,12 +141,14 @@ export async function WirePage({
             {sportNavLabel(sport, sport)}
           </Link>
           <ChevronRight className="size-3 shrink-0" aria-hidden />
-          <span className="text-foreground">Transfer Portal</span>
+          <span className="text-foreground">{copy.name}</span>
         </nav>
         <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
           <h1 className="font-display text-[2.6rem] leading-[1.08] font-extrabold md:text-[3.4rem]">
-            {year} {portalSportLabel(sport)}
-            <span className="text-muted-foreground block">Transfer Portal</span>
+            {kind === "high_school"
+              ? `Class of ${year} ${portalSportLabel(sport)}`
+              : `${year} ${portalSportLabel(sport)}`}
+            <span className="text-muted-foreground block">{copy.name}</span>
           </h1>
           {/* Season and sport pick the page; the filters below narrow it. */}
           <div className="flex gap-2">
@@ -140,7 +161,7 @@ export async function WirePage({
           initial={first}
           initialCounts={wireCounts(filterWirePlayers(wire, EMPTY_FILTERS))}
           totalPlayers={wirePlayerCount(wire.rows)}
-          jsonUrl={portalWireJsonPath(sport, year)}
+          jsonUrl={portalWireJsonPath(sport, year, kind)}
           scope={scope}
         />
       </div>
