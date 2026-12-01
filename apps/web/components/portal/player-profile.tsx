@@ -62,6 +62,12 @@ import { postArchiveKicker } from "@/lib/news-archive";
 import { portalWirePath } from "@/lib/portal-data";
 import { sportHubPath, sportNavLabel } from "@/lib/sport-nav";
 
+/**
+ * The headshot square: 100px on phones, 160 on tablets, 300 on desktop. The
+ * skeleton uses the same size, so nothing moves when the page streams in.
+ */
+const HEADSHOT_SIZE = "size-[100px] shrink-0 md:size-40 lg:size-[300px]";
+
 /** How many journey stops show before "Show all". */
 const JOURNEY_SHOWN = 4;
 /** Film cards before "Show all". */
@@ -323,17 +329,22 @@ function Band({
           <div className="min-w-0 flex-1">
             <div className="flex items-start gap-4 pr-12 lg:gap-6 lg:pr-0">
               <div className="relative shrink-0">
-                <div className="from-muted to-muted/40 text-muted-foreground/35 relative aspect-[4/5] w-[5.5rem] overflow-hidden rounded-xl bg-gradient-to-b sm:w-28 lg:w-36">
+                <div
+                  className={cn(
+                    "from-muted to-muted/40 text-muted-foreground/35 relative overflow-hidden rounded-xl bg-gradient-to-b lg:rounded-2xl",
+                    HEADSHOT_SIZE,
+                  )}
+                >
                   {/* No headshots yet: a silhouette in theme colors, so it reads as a photo slot in light and dark. */}
                   <svg
-                    viewBox="0 0 96 120"
-                    className="absolute inset-x-0 bottom-0 w-full"
+                    viewBox="0 0 120 120"
+                    className="absolute inset-0 size-full"
                     aria-hidden
                   >
                     {/* Portrait proportions: the head about half the shoulders' width, the shoulders a low curve. */}
-                    <circle cx="48" cy="50" r="18" fill="currentColor" />
+                    <circle cx="60" cy="50" r="21" fill="currentColor" />
                     <path
-                      d="M14 120C14 98 29 84 48 84s34 14 34 36z"
+                      d="M20 120C20 96 38 80 60 80s40 16 40 40z"
                       fill="currentColor"
                     />
                   </svg>
@@ -341,7 +352,7 @@ function Band({
                 {headedView ? (
                   <SchoolMark
                     view={headedView}
-                    className="ring-background absolute -right-2.5 -bottom-2.5 size-10 ring-4 lg:size-14"
+                    className="ring-background absolute -right-2.5 -bottom-2.5 size-10 ring-4 lg:-right-3 lg:-bottom-3 lg:size-16"
                   />
                 ) : null}
               </div>
@@ -1120,7 +1131,12 @@ export function PlayerProfileSkeleton() {
         <div className="max-w-site mx-auto flex flex-col gap-4 px-4 py-5 lg:px-6">
           <div className="bg-muted h-3 w-48 animate-pulse rounded" />
           <div className="flex gap-6">
-            <div className="bg-muted aspect-[4/5] w-28 animate-pulse rounded-xl lg:w-36" />
+            <div
+              className={cn(
+                "bg-muted animate-pulse rounded-xl lg:rounded-2xl",
+                HEADSHOT_SIZE,
+              )}
+            />
             <div className="bg-muted h-16 w-72 max-w-full animate-pulse rounded" />
           </div>
           <div className="bg-muted h-11 w-80 max-w-full animate-pulse rounded" />
