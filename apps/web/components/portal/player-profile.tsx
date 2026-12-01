@@ -330,9 +330,10 @@ function Band({
                     className="absolute inset-x-0 bottom-0 w-full"
                     aria-hidden
                   >
-                    <circle cx="48" cy="46" r="20" fill="currentColor" />
+                    {/* Portrait proportions: the head about half the shoulders' width, the shoulders a low curve. */}
+                    <circle cx="48" cy="50" r="18" fill="currentColor" />
                     <path
-                      d="M10 120c2-26 18-42 38-42s36 16 38 42z"
+                      d="M14 120C14 98 29 84 48 84s34 14 34 36z"
                       fill="currentColor"
                     />
                   </svg>
