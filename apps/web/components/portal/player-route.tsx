@@ -9,11 +9,13 @@ import type { HomePost } from "@/components/home/home-page-content";
 import { LiveAdSlot } from "@/components/live-ad-slot";
 import { FilmSubmitForm } from "@/components/portal/film-submit-form";
 import {
+  isHighSchool,
   playerFullName,
   playerPageDescription,
   playerPageTitle,
   playerSubpagePath,
   sportsByActivity,
+  withoutHighSchool,
 } from "@/components/portal/player-format";
 import { PlayerProfile } from "@/components/portal/player-profile";
 import {
@@ -29,6 +31,7 @@ import {
   getCachedPortalWire,
   isPortalSport,
   portalIsPublic,
+  recruitingIsPublic,
 } from "@/lib/portal-data";
 import { sanityFetchPage } from "@/lib/sanity-fetch";
 
@@ -42,7 +45,14 @@ async function resolvePlayer(slugId: string) {
   const parsed = parsePlayerSlugId(slugId);
   if (!parsed) return null;
   const page = await getCachedPortalPlayer(parsed.id);
-  return page ? { parsed, page } : null;
+  if (!page) return null;
+  if (page.kind === "redirect" || recruitingIsPublic()) {
+    return { parsed, page };
+  }
+  // Recruiting isn't public yet: high school recruitments stay off the page,
+  // and a player who is only a recruit isn't on the site.
+  const data = withoutHighSchool(page.data);
+  return data ? { parsed, page: { ...page, data } } : null;
 }
 
 export async function playerMetadata(params: PlayerParams): Promise<Metadata> {
@@ -84,7 +94,13 @@ export async function PlayerRoute({ params }: { params: PlayerParams }) {
   // and links to the tracker at its bare URL when the cycle is current.
   const [primary] = sportsByActivity(data.doc);
   const latest = primary?.recruitments[0];
-  const tracked = primary && latest && isPortalSport(primary.sportSlug);
+  // The sidebar's lists come from the transfer tracker; a high school
+  // recruit has none until the recruiting tracker exists.
+  const tracked =
+    primary &&
+    latest &&
+    isPortalSport(primary.sportSlug) &&
+    !isHighSchool(latest);
   const [sidebar, storiesResponse] = await Promise.all([
     tracked
       ? Promise.all([

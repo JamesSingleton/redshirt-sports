@@ -41,6 +41,15 @@ export function portalIsPublic() {
   return env.PORTAL_PUBLIC === "true";
 }
 
+/**
+ * Whether high school recruiting is on the public site too. Off, high school
+ * recruitments are left off player pages, and a player who is only a high
+ * school recruit is a 404. Read at build time, like `portalIsPublic`.
+ */
+export function recruitingIsPublic() {
+  return portalIsPublic() && env.RECRUITING_PUBLIC === "true";
+}
+
 export function isPortalSport(slug: string) {
   return PORTAL_SPORT_SLUGS.includes(slug);
 }
@@ -110,5 +119,6 @@ export async function getCachedIndexablePlayers() {
     id: row.id,
     slug: row.slug,
     publishedAt: row.publishedAt.toISOString(),
+    hasTransfer: row.hasTransfer,
   }));
 }

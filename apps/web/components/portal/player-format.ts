@@ -100,9 +100,12 @@ export function playerPageTitle(
   sport: PlayerSport | undefined,
 ) {
   const name = playerFullName(doc);
+  const profile = isHighSchool(sport?.recruitments[0])
+    ? "Recruiting Profile"
+    : "Transfer Portal Profile";
   return sport
-    ? `${name} ${sportNavLabel(sport.sportSlug, sport.sportSlug)} Transfer Portal Profile`
-    : `${name} Transfer Portal Profile`;
+    ? `${name} ${sportNavLabel(sport.sportSlug, sport.sportSlug)} ${profile}`
+    : `${name} ${profile}`;
 }
 
 /**
@@ -121,6 +124,14 @@ export function playerPageDescription(data: PortalPlayerData) {
   const recruitment = sport?.recruitments[0];
   if (!recruitment) {
     return `${intro}: transfer portal history, offers, and college career on Redshirt Sports.`;
+  }
+  if (isHighSchool(recruitment)) {
+    const year = recruitment.cycleYear;
+    const move =
+      recruitment.status === "entered" || recruitment.status === "withdrawn"
+        ? `is an uncommitted class of ${year} recruit`
+        : `${MOVE_VERBS[recruitment.status]} ${nameOf(data, recruitment.destination)} in the class of ${year}`;
+    return `${intro}, ${move}. Offers, visits, and recruiting history.`;
   }
   const origin = nameOf(data, recruitment.origin);
   const year = recruitment.cycleYear;
@@ -271,8 +282,12 @@ type MoveTarget =
 export interface MoveCard {
   labels: [string, string];
   from: WireSchoolView | null;
+  /** Shown instead of "Undisclosed" when `from` isn't a school we have: a high school. */
+  fromName?: string;
   to: MoveTarget;
   status: PublishedRecruitment["status"];
+  /** The pill's word when it isn't the tracker's: "Uncommitted" for a recruit. */
+  statusLabel?: string;
   /** "Committed Oct 12, 2026". */
   statusLine: string;
   /** What the status line doesn't say: when they entered, and the transfer type. */
@@ -292,8 +307,34 @@ export function moveCard(
   data: PortalPlayerData,
   recruitment: PublishedRecruitment,
 ): MoveCard {
-  const from = schoolView(data, recruitment.origin);
   const statusLine = `${STATUS_VERBS[recruitment.status]} ${formatWireDate(recruitment.statusAt)}`;
+  if (isHighSchool(recruitment)) {
+    // A recruit leaves a high school, not a college: no transfer type, and
+    // a withdrawal just means uncommitted again.
+    const decided =
+      recruitment.status !== "entered" &&
+      recruitment.status !== "withdrawn" &&
+      recruitment.destination;
+    return {
+      labels: ["High school", "College"],
+      from: null,
+      fromName: data.doc.highSchoolName ?? "High school",
+      to: decided
+        ? { kind: "school", view: schoolView(data, recruitment.destination) }
+        : { kind: "undecided" },
+      status: recruitment.status,
+      // "Entered" is the portal's word: a recruit is uncommitted.
+      ...(recruitment.status === "entered"
+        ? { statusLabel: "Uncommitted" }
+        : {}),
+      statusLine:
+        recruitment.status === "entered"
+          ? `Recruiting since ${formatWireDate(recruitment.enteredAt)}`
+          : statusLine,
+      details: [`Class of ${recruitment.cycleYear}`],
+    };
+  }
+  const from = schoolView(data, recruitment.origin);
   const details = [
     recruitment.status === "entered"
       ? null
@@ -351,6 +392,8 @@ export interface JourneyStop {
   line: string | null;
   years: string | null;
   status?: PublishedRecruitment["status"];
+  /** The pill's word when it isn't the tracker's. */
+  statusLabel?: string;
   events: JourneyEvent[];
 }
 
@@ -384,15 +427,20 @@ function journeyEvent(
   data: Schools,
   event: PlayerEvent,
   arrival: boolean,
+  highSchool = false,
 ): JourneyEvent[] {
   const kind = EVENT_KINDS[event.type];
   if (!kind) return [];
+  // A recruitment opening isn't a move: the high school stop says it all.
+  if (highSchool && kind === "portal") return [];
   const label = arrival
     ? (ARRIVAL_LABELS[event.type] as string)
     : kind === "portal"
       ? "Entered portal"
       : kind === "withdraw"
-        ? "Withdrew from portal"
+        ? highSchool
+          ? "Stopped being recruited"
+          : "Withdrew from portal"
         : eventText(data, event);
   return [
     {
@@ -408,13 +456,17 @@ function journeyEvent(
 /** Moves that took them out of a school: entering, dropped commitments, withdrawing. */
 const departureEvents = (data: Schools, recruitment: PublishedRecruitment) =>
   recruitment.events.flatMap((event) =>
-    isArrival(recruitment, event) ? [] : journeyEvent(data, event, false),
+    isArrival(recruitment, event)
+      ? []
+      : journeyEvent(data, event, false, isHighSchool(recruitment)),
   );
 
 /** How they got to the school: committed, signed, enrolled. */
 const arrivalEvents = (data: Schools, recruitment: PublishedRecruitment) =>
   recruitment.events.flatMap((event) =>
-    isArrival(recruitment, event) ? journeyEvent(data, event, true) : [],
+    isArrival(recruitment, event)
+      ? journeyEvent(data, event, true, isHighSchool(recruitment))
+      : [],
   );
 
 /** Whether a recruitment's cycle falls in an enrollment: a stint ending in 2023 is left in the 2024 cycle. */
@@ -453,9 +505,12 @@ export function journeyStops(
       kind: "next",
       view: null,
       name: "Undecided",
-      line: `In the portal since ${formatWireDate(latest.enteredAt)} · no commitment reported`,
+      line: isHighSchool(latest)
+        ? `Class of ${latest.cycleYear} · no commitment reported`
+        : `In the portal since ${formatWireDate(latest.enteredAt)} · no commitment reported`,
       years: null,
       status: "entered",
+      ...(isHighSchool(latest) ? { statusLabel: "Uncommitted" } : {}),
       events: [],
     });
   } else if (
@@ -501,9 +556,24 @@ export function journeyStops(
   return stops;
 }
 
-/** The high school stop at the bottom of the journey, if we know it. */
-export function highSchoolStop(doc: PublishedPlayerDoc): JourneyStop | null {
+/**
+ * The high school stop at the bottom of the journey, if we know it. A high
+ * school recruit's dropped commitments and decommits are listed here: that's
+ * where they were when they happened.
+ */
+export function highSchoolStop(
+  doc: PublishedPlayerDoc,
+  data?: Schools,
+  sport?: PlayerSport,
+): JourneyStop | null {
   if (!doc.highSchoolName) return null;
+  const events =
+    data && sport
+      ? sport.recruitments
+          .filter(isHighSchool)
+          .reverse()
+          .flatMap((recruitment) => departureEvents(data, recruitment))
+      : [];
   const town = [doc.hometownCity, doc.hometownState].filter(Boolean).join(", ");
   return {
     key: "high-school",
@@ -512,7 +582,7 @@ export function highSchoolStop(doc: PublishedPlayerDoc): JourneyStop | null {
     name: doc.highSchoolName,
     line: [town, "high school"].filter(Boolean).join(" · "),
     years: doc.hsGradYear ? `Class of ${doc.hsGradYear}` : null,
-    events: [],
+    events,
   };
 }
 
@@ -808,6 +878,14 @@ export function headerFacts(
   }
   const size = formatSize(sport);
   if (size) facts.push({ label: "Ht / Wt", value: size });
+  if (isHighSchool(latest)) {
+    facts.push({
+      label: "Class",
+      value: String(latest!.cycleYear),
+      full: `Class of ${latest!.cycleYear}`,
+    });
+    return facts;
+  }
   const classCode = latest?.classAtEntry;
   if (classCode) {
     // The doc schema only admits `PLAYER_CLASS_CODES`, so both always resolve.
@@ -967,3 +1045,33 @@ export function playerSubpagePath(
 ) {
   return `${playerPath(doc)}/${page}`;
 }
+
+// ---------- High school recruiting ----------
+
+/**
+ * The page with high school recruitments taken out, for while recruiting
+ * isn't public. Null when that leaves nothing: a player who is only a high
+ * school recruit isn't on the site yet.
+ */
+export function withoutHighSchool(
+  data: PortalPlayerData,
+): PortalPlayerData | null {
+  const sports = data.doc.sports.map((sport) => ({
+    ...sport,
+    recruitments: sport.recruitments.filter(
+      (recruitment) => recruitment.kind !== "high_school",
+    ),
+  }));
+  const hidden = sports.some(
+    (sport, index) =>
+      sport.recruitments.length !== data.doc.sports[index]!.recruitments.length,
+  );
+  if (!hidden) return data;
+  if (!sports.some((sport) => sport.recruitments.length > 0)) return null;
+  return { ...data, doc: { ...data.doc, sports } };
+}
+
+/** Whether a recruitment is a high school recruit's, not a transfer. */
+export const isHighSchool = (
+  recruitment: Pick<PublishedRecruitment, "kind"> | undefined,
+) => recruitment?.kind === "high_school";

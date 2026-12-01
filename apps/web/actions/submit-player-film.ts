@@ -8,10 +8,16 @@ import { createPlayerSubmission } from "@redshirt-sports/db/queries";
 import * as Sentry from "@sentry/nextjs";
 
 import {
+  isHighSchool,
   playerFullName,
   sportsByActivity,
+  withoutHighSchool,
 } from "@/components/portal/player-format";
-import { getCachedPortalPlayer, portalIsPublic } from "@/lib/portal-data";
+import {
+  getCachedPortalPlayer,
+  portalIsPublic,
+  recruitingIsPublic,
+} from "@/lib/portal-data";
 import {
   FILM_SUBMIT_FIELDS,
   type FilmSubmitField,
@@ -59,7 +65,13 @@ export async function submitPlayerFilm(
   const page = Number.isSafeInteger(playerId)
     ? await getCachedPortalPlayer(playerId)
     : null;
-  const doc = page?.kind === "player" ? page.data.doc : null;
+  const shown =
+    page?.kind !== "player"
+      ? null
+      : recruitingIsPublic()
+        ? page.data
+        : withoutHighSchool(page.data);
+  const doc = shown?.doc ?? null;
   const sport = doc ? sportsByActivity(doc)[0] : undefined;
   if (!doc || !sport) {
     return {
@@ -82,6 +94,25 @@ export async function submitPlayerFilm(
       status: "error",
       message: "Please fix the highlighted fields.",
       errors: fieldErrors<FilmSubmitField>(submitter.error, payload.error),
+      values,
+    };
+  }
+
+  // Most high school recruits are minors: their film comes through a parent
+  // or a coach, not from the player or a stranger.
+  const recruitOnly = sport.recruitments.every(isHighSchool);
+  if (
+    recruitOnly &&
+    submitter.data.submitterRole !== "parent" &&
+    submitter.data.submitterRole !== "coach"
+  ) {
+    return {
+      status: "error",
+      message: "Please fix the highlighted fields.",
+      errors: {
+        submitterRole:
+          "For a high school player, film has to come from a parent or guardian, or a coach.",
+      },
       values,
     };
   }

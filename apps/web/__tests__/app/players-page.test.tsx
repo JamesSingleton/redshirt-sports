@@ -16,7 +16,9 @@ const {
   mockWire,
   mockStories,
   mockGetPageMetadata,
+  mockRecruiting,
 } = vi.hoisted(() => ({
+  mockRecruiting: vi.fn(),
   mockStories: vi.fn(),
   mockPublic: vi.fn(),
   mockPlayer: vi.fn(),
@@ -31,6 +33,7 @@ vi.mock("@/lib/get-base-url", () => ({
 vi.mock("@/lib/portal-data", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/portal-data")>()),
   portalIsPublic: mockPublic,
+  recruitingIsPublic: mockRecruiting,
   getCachedPortalPlayer: mockPlayer,
   getCachedPortalCycles: mockCycles,
   getCachedPortalWire: mockWire,
@@ -1001,5 +1004,217 @@ describe("player profile page", () => {
   it("renders the skeleton", () => {
     const { container } = render(<PlayerProfileSkeleton />);
     expect(container.querySelector("[aria-busy]")).not.toBeNull();
+  });
+
+  describe("a high school recruit", () => {
+    const recruitDoc = (
+      overrides: Partial<Parameters<typeof recruitment>[0]> = {},
+    ) =>
+      playerDoc({
+        hsGradYear: 2027,
+        sports: [
+          playerSport({
+            enrollments: [],
+            recruitments: [
+              recruitment({
+                kind: "high_school",
+                cycleYear: 2027,
+                status: "entered",
+                classAtEntry: undefined,
+                origin: {},
+                destination: undefined,
+                events: [
+                  {
+                    id: 1,
+                    type: "entered",
+                    occurredAt: "2026-09-01T17:00:00.000Z",
+                    superseded: false,
+                  },
+                  {
+                    id: 2,
+                    type: "committed",
+                    occurredAt: "2026-10-01T17:00:00.000Z",
+                    schoolName: "Idaho",
+                    superseded: true,
+                  },
+                  {
+                    id: 3,
+                    type: "decommitted",
+                    occurredAt: "2026-11-01T17:00:00.000Z",
+                    schoolName: "Idaho",
+                    superseded: false,
+                  },
+                ],
+                ...overrides,
+              }),
+            ],
+          }),
+        ],
+      });
+
+    beforeEach(() => mockRecruiting.mockReturnValue(true));
+
+    it("reads as recruiting, not the transfer portal", async () => {
+      mockPlayer.mockResolvedValue(player(playerData({ doc: recruitDoc() })));
+      const { container } = render(await content("jalen-brooks-100000"));
+      expect(
+        screen.getByText("Recruiting · Football · Class of 2027"),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/Transfer Portal ·/)).toBeNull();
+      // The class, as a year, spelled out on hover.
+      const facts = container.querySelector("dl")!;
+      expect(within(facts).getByTitle("Class of 2027")).toHaveTextContent(
+        "2027",
+      );
+      // The move card goes from their high school, not a college.
+      expect(screen.getByText("High school")).toBeInTheDocument();
+      expect(screen.getByText("College")).toBeInTheDocument();
+      expect(screen.getAllByText("Sentinel").length).toBeGreaterThan(0);
+      // "Entered" is the portal's word: a recruit is uncommitted, on the card and the journey.
+      expect(screen.getAllByText("Uncommitted")).toHaveLength(2);
+      expect(screen.queryByText("Entered")).toBeNull();
+      expect(
+        screen.getByText("Recruiting since Jan 2, 2026"),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/transfer/i)).toBeNull();
+      // Their dropped commitment sits at the high school; nothing says "portal".
+      expect(screen.getByText("Committed to Idaho")).toHaveClass(
+        "line-through",
+      );
+      expect(screen.getByText("Decommitted from Idaho")).toBeInTheDocument();
+      expect(screen.queryByText(/portal/i)).toBeNull();
+      // No tracker to link to yet, and no transfer lists in the sidebar.
+      const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
+      expect(within(crumbs).queryByText("Transfer Portal")).toBeNull();
+      expect(mockWire).not.toHaveBeenCalled();
+    });
+
+    it("names an unknown high school plainly, and says when they stopped being recruited", async () => {
+      mockPlayer.mockResolvedValue(
+        player(
+          playerData({
+            doc: {
+              ...recruitDoc({
+                status: "withdrawn",
+                events: [
+                  {
+                    id: 1,
+                    type: "entered",
+                    occurredAt: "2026-09-01T17:00:00.000Z",
+                    superseded: false,
+                  },
+                  {
+                    id: 4,
+                    type: "withdrew",
+                    occurredAt: "2026-11-02T17:00:00.000Z",
+                    superseded: false,
+                  },
+                ],
+              }),
+              highSchoolName: undefined,
+            },
+          }),
+        ),
+      );
+      render(await content("jalen-brooks-100000"));
+      // No high school on file: the card still says where they're coming from.
+      expect(screen.getAllByText("High school")).toHaveLength(2);
+      expect(screen.getByText("Undecided")).toBeInTheDocument();
+      expect(screen.queryByText(/portal/i)).toBeNull();
+    });
+
+    it("says when a recruit stopped being recruited, at their high school", async () => {
+      mockPlayer.mockResolvedValue(
+        player(
+          playerData({
+            doc: recruitDoc({
+              status: "withdrawn",
+              events: [
+                {
+                  id: 1,
+                  type: "entered",
+                  occurredAt: "2026-09-01T17:00:00.000Z",
+                  superseded: false,
+                },
+                {
+                  id: 4,
+                  type: "withdrew",
+                  occurredAt: "2026-11-02T17:00:00.000Z",
+                  superseded: false,
+                },
+              ],
+            }),
+          }),
+        ),
+      );
+      render(await content("jalen-brooks-100000"));
+      expect(screen.getByText("Stopped being recruited")).toBeInTheDocument();
+    });
+
+    it("titles and describes the page as a recruiting profile", async () => {
+      mockPlayer.mockResolvedValue(player(playerData({ doc: recruitDoc() })));
+      expect(
+        await generateMetadata(params("jalen-brooks-100000")),
+      ).toMatchObject({
+        title: "Jalen Brooks College Football Recruiting Profile",
+        description:
+          "Jalen Brooks, a QB from Sentinel (Missoula, MT), is an uncommitted class of 2027 recruit. Offers, visits, and recruiting history.",
+      });
+      mockPlayer.mockResolvedValue(
+        player(
+          playerData({
+            doc: recruitDoc({
+              status: "committed",
+              destination: { schoolId: "boise" },
+            }),
+          }),
+        ),
+      );
+      expect(
+        await generateMetadata(params("jalen-brooks-100000")),
+      ).toMatchObject({
+        description: expect.stringContaining(
+          "committed to Boise State University in the class of 2027",
+        ),
+      });
+      render(await content("jalen-brooks-100000"));
+      expect(screen.getByText("Committed Jan 5, 2026")).toBeInTheDocument();
+      expect(
+        screen.getAllByText("Boise State University").length,
+      ).toBeGreaterThan(0);
+    });
+
+    it("is hidden while recruiting isn't public, keeping a mixed player's transfers", async () => {
+      mockRecruiting.mockReturnValue(false);
+      mockPlayer.mockResolvedValue(player(playerData({ doc: recruitDoc() })));
+      await expect(content("jalen-brooks-100000")).rejects.toThrow(
+        "NEXT_NOT_FOUND",
+      );
+      expect(await generateMetadata(params("jalen-brooks-100000"))).toEqual({});
+
+      // Recruited out of high school, then into the portal: only the transfer shows.
+      const mixed = playerDoc({
+        sports: [
+          playerSport({
+            recruitments: [
+              recruitment(),
+              recruitment({
+                id: 9,
+                kind: "high_school",
+                cycleYear: 2023,
+                status: "enrolled",
+                origin: {},
+              }),
+            ],
+          }),
+        ],
+      });
+      mockPlayer.mockResolvedValue(player(playerData({ doc: mixed })));
+      render(await content("jalen-brooks-100000"));
+      expect(
+        screen.getByText("Transfer Portal · Football · 2026"),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/Class of 2023/)).toBeNull();
+    });
   });
 });
