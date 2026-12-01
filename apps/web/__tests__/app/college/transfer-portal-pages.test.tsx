@@ -259,7 +259,7 @@ describe("transfer portal pages", () => {
         }),
       ),
     );
-    expect(mockWire).toHaveBeenCalledWith("football", 2025);
+    expect(mockWire).toHaveBeenCalledWith("football", 2025, "transfer");
     expect(screen.getByTestId("wire-scope")).toHaveAttribute(
       "data-year",
       "2025",

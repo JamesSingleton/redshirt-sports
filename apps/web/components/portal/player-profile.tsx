@@ -986,6 +986,7 @@ function SideListCard({ list }: { list: SideList }) {
               </span>
               <StatusPill
                 status={player.status}
+                label={player.statusLabel}
                 className="h-5 px-1.5 text-[10px]"
               />
             </Link>
@@ -1032,15 +1033,19 @@ export function PlayerProfile({
             name: sportNavLabel(primary.sportSlug, primary.sportSlug),
             path: sportHubPath(primary.sportSlug),
           },
-          // No recruiting tracker yet: a high school recruit's trail stops at the sport.
-          ...(isHighSchool(latest)
-            ? []
-            : [
-                {
-                  name: "Transfer Portal",
-                  path: portalWirePath(primary.sportSlug),
-                },
-              ]),
+          isHighSchool(latest)
+            ? {
+                name: "Recruiting",
+                path: portalWirePath(
+                  primary.sportSlug,
+                  undefined,
+                  "high_school",
+                ),
+              }
+            : {
+                name: "Transfer Portal",
+                path: portalWirePath(primary.sportSlug),
+              },
         ]
       : []),
     { name, path },

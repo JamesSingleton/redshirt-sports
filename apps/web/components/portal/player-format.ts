@@ -745,7 +745,8 @@ interface MiniPlayer {
   initials: string;
   /** "WR · S. Illinois → undecided". */
   line: string;
-  status: PublishedRecruitment["status"];
+  status: PublishedRecruitment["status"] /** The pill's word when it isn't the tracker's: "Uncommitted" for a recruit. */;
+  statusLabel?: string;
 }
 
 export interface SideList {
@@ -757,13 +758,22 @@ export interface SideList {
   link: { label: string; href: string };
 }
 
-function miniPlayer(data: PortalWireData, row: PublishedWireRow): MiniPlayer {
-  const from = schoolView(data, row.origin)?.name ?? "Undisclosed";
+function miniPlayer(
+  data: PortalWireData,
+  row: PublishedWireRow,
+  recruit = false,
+): MiniPlayer {
   const to = schoolView(data, row.destination)?.name;
+  // A recruit leaves a high school; a transfer, a college.
+  const from = recruit
+    ? (row.highSchoolName ?? "High school")
+    : (schoolView(data, row.origin)?.name ?? "Undisclosed");
   const move =
     row.status === "withdrawn"
-      ? `returning to ${from}`
-      : `${from} → ${to ?? "undecided"}`;
+      ? recruit
+        ? from
+        : `returning to ${from}`
+      : `${from} → ${to ?? (recruit ? "uncommitted" : "undecided")}`;
   return {
     id: row.playerId,
     path: playerPath({ id: row.playerId, slug: row.slug }),
@@ -771,6 +781,9 @@ function miniPlayer(data: PortalWireData, row: PublishedWireRow): MiniPlayer {
     initials: `${row.firstName[0] ?? ""}${row.lastName[0] ?? ""}`.toUpperCase(),
     line: [row.position, move].filter(Boolean).join(" · "),
     status: row.status,
+    ...(recruit && row.status === "entered"
+      ? { statusLabel: "Uncommitted" }
+      : {}),
   };
 }
 
@@ -795,16 +808,19 @@ export function sideLists(
         row.playerId !== doc.id &&
         rows.findIndex((other) => other.playerId === row.playerId) === index,
     );
+  const recruit = isHighSchool(recruitment);
   const base = portalWirePath(
     sport.sportSlug,
     recruitment.cycleYear === currentCycle ? undefined : recruitment.cycleYear,
+    recruitment.kind,
   );
   const link = (filters: Partial<WireFilters>) =>
     `${base}${filtersToSearch({ ...EMPTY_FILTERS, ...filters })}`;
   const sportLabel = portalSportLabel(sport.sportSlug);
   const lists: SideList[] = [];
 
-  const origin = schoolView(wire, recruitment.origin);
+  // A recruit's class is everyone's high school year: no "same school" list.
+  const origin = recruit ? null : schoolView(wire, recruitment.origin);
   if (origin) {
     const players = others
       .filter((row) => samePlace(row.origin, recruitment.origin))
@@ -826,18 +842,31 @@ export function sideLists(
     const players = others
       .filter((row) => row.position === sport.position)
       .slice(0, SIDE_LIST_SIZE)
-      .map((row) => miniPlayer(wire, row));
+      .map((row) => miniPlayer(wire, row, recruit));
     const group = positionPlural(sport.sportSlug, sport.position);
-    lists.push({
-      title: `More ${group} in the portal`,
-      description: `${sportLabel} · ${recruitment.cycleYear}`,
-      players,
-      empty: `No other ${group} in the ${recruitment.cycleYear} portal yet.`,
-      link: {
-        label: "Full portal tracker",
-        href: link({ position: sport.position }),
-      },
-    });
+    lists.push(
+      recruit
+        ? {
+            title: `More ${group} in the class`,
+            description: `${sportLabel} · Class of ${recruitment.cycleYear}`,
+            players,
+            empty: `No other ${group} in the class of ${recruitment.cycleYear} yet.`,
+            link: {
+              label: "Full recruiting tracker",
+              href: link({ position: sport.position }),
+            },
+          }
+        : {
+            title: `More ${group} in the portal`,
+            description: `${sportLabel} · ${recruitment.cycleYear}`,
+            players,
+            empty: `No other ${group} in the ${recruitment.cycleYear} portal yet.`,
+            link: {
+              label: "Full portal tracker",
+              href: link({ position: sport.position }),
+            },
+          },
+    );
   }
   return lists;
 }

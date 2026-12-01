@@ -95,7 +95,18 @@ describe("portal data", () => {
     expect(await getCachedPortalWire("football", 2026)).toEqual({ rows: [] });
     expect(mockCacheTag).toHaveBeenCalledWith("portal:football:2026");
     expect(mockCacheLife).toHaveBeenCalledWith(PORTAL_CACHE_LIFE);
-    expect(mockGetWire).toHaveBeenCalledWith("football", 2026);
+    expect(mockGetWire).toHaveBeenCalledWith("football", 2026, "transfer");
+
+    // Recruiting is its own tracker, with its own tag.
+    expect(await getCachedPortalWire("football", 2027, "high_school")).toEqual({
+      rows: [],
+    });
+    expect(mockCacheTag).toHaveBeenCalledWith("recruiting:football:2027");
+    expect(mockGetWire).toHaveBeenLastCalledWith(
+      "football",
+      2027,
+      "high_school",
+    );
   });
 
   it("defaults to the newest published cycle, else the current one", async () => {

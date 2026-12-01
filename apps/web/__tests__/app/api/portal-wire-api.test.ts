@@ -1,18 +1,23 @@
-const { mockPublic, mockGetWire, mockLimit } = vi.hoisted(() => ({
-  mockPublic: vi.fn(),
-  mockGetWire: vi.fn(),
-  mockLimit: vi.fn(),
-}));
+const { mockPublic, mockRecruiting, mockGetWire, mockLimit } = vi.hoisted(
+  () => ({
+    mockPublic: vi.fn(),
+    mockRecruiting: vi.fn(),
+    mockGetWire: vi.fn(),
+    mockLimit: vi.fn(),
+  }),
+);
 
 vi.mock("@/lib/portal-data", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/portal-data")>()),
   portalIsPublic: mockPublic,
+  recruitingIsPublic: mockRecruiting,
   getCachedPortalWire: mockGetWire,
 }));
 vi.mock("@/server/ratelimit", () => ({
   portalApiRatelimit: { limit: mockLimit },
 }));
 
+import { GET as recruitingGET } from "@/app/api/v1/college/[sport]/recruiting/[year]/route";
 import {
   GET,
   OPTIONS,
@@ -79,5 +84,35 @@ describe("GET /api/v1/college/[sport]/transfer-portal/[year]", () => {
     expect((await call("football", "2026")).status).toBe(500);
     expect(error).toHaveBeenCalled();
     error.mockRestore();
+  });
+});
+
+describe("GET /api/v1/college/[sport]/recruiting/[year]", () => {
+  const recruiting = (year: string) =>
+    recruitingGET(
+      new Request(
+        `https://example.com/api/v1/college/football/recruiting/${year}`,
+      ),
+      { params: Promise.resolve({ sport: "football", year }) },
+    );
+
+  beforeEach(() => {
+    mockPublic.mockReturnValue(true);
+    mockRecruiting.mockReturnValue(true);
+    mockLimit.mockResolvedValue({ success: true });
+    mockGetWire.mockResolvedValue({ v: 1, rows: [] });
+  });
+  afterEach(() => vi.clearAllMocks());
+
+  it("serves a class from the recruiting tracker", async () => {
+    const res = await recruiting("2027");
+    expect(res.status).toBe(200);
+    expect(mockGetWire).toHaveBeenCalledWith("football", 2027, "high_school");
+  });
+
+  it("is a 404 until recruiting is public", async () => {
+    mockRecruiting.mockReturnValue(false);
+    expect((await recruiting("2027")).status).toBe(404);
+    expect(mockGetWire).not.toHaveBeenCalled();
   });
 });

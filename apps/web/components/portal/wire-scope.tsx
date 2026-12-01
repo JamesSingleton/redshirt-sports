@@ -10,7 +10,14 @@ import {
 import { whenSelected } from "@redshirt-sports/ui/lib/utils";
 import { useRouter } from "next/navigation";
 
+import {
+  TRACKER_SEGMENTS,
+  type TrackerKind,
+} from "@/components/portal/wire-format";
+
 export interface WireScopeProps {
+  /** Which tracker: the transfer portal, or high school recruiting. */
+  kind: TrackerKind;
   sport: string;
   sports: Array<{ slug: string; label: string }>;
   year: number;
@@ -25,6 +32,7 @@ export interface WireScopeProps {
  * dropdown scales to any number of seasons where tabs don't.
  */
 export function WireScope({
+  kind,
   sport,
   sports,
   year,
@@ -33,10 +41,12 @@ export function WireScope({
   triggerClassName,
 }: WireScopeProps & { triggerClassName?: string }) {
   const router = useRouter();
+  const base = (nextSport: string) =>
+    `/college/${nextSport}/${TRACKER_SEGMENTS[kind]}`;
   const path = (nextSport: string, nextYear?: number) =>
     nextYear === undefined || nextYear === currentYear
-      ? `/college/${nextSport}/transfer-portal`
-      : `/college/${nextSport}/transfer-portal/${nextYear}`;
+      ? base(nextSport)
+      : `${base(nextSport)}/${nextYear}`;
 
   return (
     <>

@@ -248,7 +248,7 @@ describe("player profile page", () => {
         .textContent!,
     );
     expect(ld["@type"]).toBe("ProfilePage");
-    expect(mockWire).toHaveBeenCalledWith("football", 2026);
+    expect(mockWire).toHaveBeenCalledWith("football", 2026, "transfer");
   });
 
   it("shows journey, offers, and the sidebar, without repeating the move card", async () => {
@@ -1070,8 +1070,9 @@ describe("player profile page", () => {
       expect(screen.getByText("High school")).toBeInTheDocument();
       expect(screen.getByText("College")).toBeInTheDocument();
       expect(screen.getAllByText("Sentinel").length).toBeGreaterThan(0);
-      // "Entered" is the portal's word: a recruit is uncommitted, on the card and the journey.
-      expect(screen.getAllByText("Uncommitted")).toHaveLength(2);
+      // "Entered" is the portal's word: a recruit is uncommitted, on the card,
+      // the journey, and the other recruits in the sidebar.
+      expect(screen.getAllByText("Uncommitted")).toHaveLength(3);
       expect(screen.queryByText("Entered")).toBeNull();
       expect(
         screen.getByText("Recruiting since Jan 2, 2026"),
@@ -1083,10 +1084,26 @@ describe("player profile page", () => {
       );
       expect(screen.getByText("Decommitted from Idaho")).toBeInTheDocument();
       expect(screen.queryByText(/portal/i)).toBeNull();
-      // No tracker to link to yet, and no transfer lists in the sidebar.
+      // The breadcrumb and sidebar point at the recruiting tracker, not the portal's.
       const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
       expect(within(crumbs).queryByText("Transfer Portal")).toBeNull();
-      expect(mockWire).not.toHaveBeenCalled();
+      expect(
+        within(crumbs).getByRole("link", { name: "Recruiting" }),
+      ).toHaveAttribute("href", "/college/football/recruiting");
+      expect(mockWire).toHaveBeenCalledWith("football", 2027, "high_school");
+      expect(mockCycles).toHaveBeenCalledWith("football", "high_school");
+      expect(
+        screen.getByRole("heading", { name: "More quarterbacks in the class" }),
+      ).toBeInTheDocument();
+      // No "same school" list: a recruit's class isn't a school.
+      expect(screen.queryByRole("heading", { name: /moves$/ })).toBeNull();
+      // Another recruit reads high school → uncommitted, and links to the
+      // tracker filtered to the position.
+      const bo = screen.getByRole("link", { name: /Bo Cole/ });
+      expect(bo).toHaveTextContent("QB · High school → uncommitted");
+      expect(
+        screen.getByRole("link", { name: /Full recruiting tracker/ }),
+      ).toHaveAttribute("href", "/college/football/recruiting/2027?pos=QB");
     });
 
     it("names an unknown high school plainly, and says when they stopped being recruited", async () => {

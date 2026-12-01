@@ -1,5 +1,6 @@
-const { mockPublic, mockCycles } = vi.hoisted(() => ({
+const { mockPublic, mockRecruiting, mockCycles } = vi.hoisted(() => ({
   mockPublic: vi.fn(),
+  mockRecruiting: vi.fn(),
   mockCycles: vi.fn(),
 }));
 
@@ -9,6 +10,7 @@ vi.mock("@/lib/get-base-url", () => ({
 vi.mock("@/lib/portal-data", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/portal-data")>()),
   portalIsPublic: mockPublic,
+  recruitingIsPublic: mockRecruiting,
   getCachedPortalCycles: mockCycles,
 }));
 
@@ -63,5 +65,23 @@ describe("transfer portal sitemap", () => {
         priority: 0.8,
       },
     ]);
+  });
+
+  it("adds the recruiting tracker once recruiting is public", async () => {
+    mockPublic.mockReturnValue(true);
+    mockRecruiting.mockReturnValue(true);
+    mockCycles.mockImplementation(async (sport: string, kind: string) =>
+      sport === "football" && kind === "high_school"
+        ? { cycles: [2027, 2026], current: 2027 }
+        : { cycles: [], current: 2027 },
+    );
+    const urls = (await sitemap()).map((entry) => entry.url);
+    expect(urls).toContain(
+      "https://redshirtsports.com/college/football/recruiting",
+    );
+    expect(urls).toContain(
+      "https://redshirtsports.com/college/football/recruiting/2026",
+    );
+    expect(mockCycles).toHaveBeenCalledWith("football", "high_school");
   });
 });

@@ -3,6 +3,7 @@ import {
   PORTAL_SPORT_SLUGS,
   type PortalPlayerPage,
   type PortalWireData,
+  type RecruitmentKind,
 } from "@redshirt-sports/db/portal";
 import {
   PLAYER_INDEX_TAG,
@@ -17,6 +18,7 @@ import {
 } from "@redshirt-sports/db/queries";
 import { cacheLife, cacheTag } from "next/cache";
 
+import { TRACKER_SEGMENTS } from "@/components/portal/wire-format";
 import { env } from "@/env";
 
 /**
@@ -64,11 +66,12 @@ export function parseCycleYear(value: string) {
 export async function getCachedPortalWire(
   sport: string,
   cycleYear: number,
+  kind: RecruitmentKind = "transfer",
 ): Promise<PortalWireData | null> {
   "use cache: remote";
-  cacheTag(portalWireTag(sport, cycleYear));
+  cacheTag(portalWireTag(sport, cycleYear, kind));
   cacheLife(PORTAL_CACHE_LIFE);
-  return getPublishedWire(sport, cycleYear);
+  return getPublishedWire(sport, cycleYear, kind);
 }
 
 /**
@@ -77,22 +80,32 @@ export async function getCachedPortalWire(
  * before anything is published. Every push expires it (`portal:players`),
  * so a sport's first move in a new cycle moves the default.
  */
-export async function getCachedPortalCycles(sport: string) {
+export async function getCachedPortalCycles(
+  sport: string,
+  kind: RecruitmentKind = "transfer",
+) {
   "use cache: remote";
   cacheTag(PLAYER_INDEX_TAG);
   cacheLife(PORTAL_CACHE_LIFE);
-  const cycles = await listPublishedWireCycles(sport);
+  const cycles = await listPublishedWireCycles(sport, kind);
   return { cycles, current: cycles[0] ?? currentCycleYear() };
 }
 
-export function portalWirePath(sport: string, cycleYear?: number) {
-  return cycleYear
-    ? `/college/${sport}/transfer-portal/${cycleYear}`
-    : `/college/${sport}/transfer-portal`;
+export function portalWirePath(
+  sport: string,
+  cycleYear?: number,
+  kind: RecruitmentKind = "transfer",
+) {
+  const base = `/college/${sport}/${TRACKER_SEGMENTS[kind]}`;
+  return cycleYear ? `${base}/${cycleYear}` : base;
 }
 
-export function portalWireJsonPath(sport: string, cycleYear: number) {
-  return `/api/v1/college/${sport}/transfer-portal/${cycleYear}`;
+export function portalWireJsonPath(
+  sport: string,
+  cycleYear: number,
+  kind: RecruitmentKind = "transfer",
+) {
+  return `/api/v1/college/${sport}/${TRACKER_SEGMENTS[kind]}/${cycleYear}`;
 }
 
 /**
