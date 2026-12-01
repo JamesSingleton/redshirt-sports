@@ -654,9 +654,6 @@ importers:
       babel-plugin-react-compiler:
         specifier: 1.0.0
         version: 1.0.0
-      drizzle-kit:
-        specifier: 'catalog:'
-        version: 0.31.11
       happy-dom:
         specifier: ^21.0.4
         version: 21.0.4

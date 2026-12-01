@@ -25,10 +25,6 @@ Redshirt Sports is a college sports news website built as a Turborepo monorepo w
 - `pnpm dev` - Next.js dev server on port 3000
 - `pnpm test` - Run tests with Vitest
 - `pnpm test:watch` - Run tests in watch mode
-- `pnpm db:generate` - Generate Drizzle migrations
-- `pnpm db:migrate` - Run Drizzle migrations
-- `pnpm db:push` - Push schema changes to database
-- `pnpm db:studio` - Open Drizzle Studio
 - `pnpm check:types` - Run Next.js typegen and TypeScript check
 
 **Admin App** (`apps/admin`):
@@ -49,6 +45,14 @@ Redshirt Sports is a college sports news website built as a Turborepo monorepo w
 - Each function lives in `apps/functions/<name>/`; runtime deps go in `apps/functions/package.json`
 - From the repo root: `pnpm blueprints:plan` previews a deploy, `pnpm blueprints:deploy` applies it
 - `.sanity/blueprint.config.json` is committed and links the repo to the "production" stack. Never run `blueprints init` without `--stack-id`: it creates a second stack, and every function then runs twice
+
+**Database** (`packages/db` scripts, aliased at the repo root; the Supabase CLI folder is `supabase/` at the root, so run `supabase start` there):
+
+- `pnpm db:generate` - Generate Drizzle migrations into `supabase/migrations`
+- `pnpm db:migrate` - Run Drizzle migrations
+- `pnpm db:push` - Push schema changes to database
+- `pnpm db:studio` - Open Drizzle Studio
+- `pnpm db:sync-from-prod` - Rebuild local Postgres from production (see `docs/local-database.md`)
 
 **Packages**:
 

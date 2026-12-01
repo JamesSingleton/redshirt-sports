@@ -24,7 +24,7 @@ function slotSeed(game: BracketGameSpec, side: "sideA" | "sideB") {
 
 function migration(name: string): string {
   return readFileSync(
-    resolve(process.cwd(), `../../apps/web/supabase/migrations/${name}`),
+    resolve(process.cwd(), `../../supabase/migrations/${name}`),
     "utf8",
   );
 }

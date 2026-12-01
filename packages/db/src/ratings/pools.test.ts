@@ -9,7 +9,7 @@ import { poolScheduleSchema, scheduleIsOpen } from "./pools";
 
 const repoRoot = path.resolve(__dirname, "../../../..");
 const migration = fs.readFileSync(
-  path.join(repoRoot, "apps/web/supabase/migrations/0024_rating_pools.sql"),
+  path.join(repoRoot, "supabase/migrations/0024_rating_pools.sql"),
   "utf8",
 );
 const validation = JSON.parse(
@@ -23,10 +23,7 @@ const validation = JSON.parse(
 );
 
 const trimMigration = fs.readFileSync(
-  path.join(
-    repoRoot,
-    "apps/web/supabase/migrations/0027_ratings_schedule_trim.sql",
-  ),
+  path.join(repoRoot, "supabase/migrations/0027_ratings_schedule_trim.sql"),
   "utf8",
 );
 function seededJson(key: string): unknown {

@@ -12,7 +12,7 @@ import {
 
 const migrationsFolder = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
-  "../../../apps/web/supabase/migrations",
+  "../../../supabase/migrations",
 );
 
 /** Create the test database if needed and bring it to the latest migration. */
