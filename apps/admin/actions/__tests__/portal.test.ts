@@ -25,6 +25,7 @@ const db = vi.hoisted(() => {
     expirePendingPortalPushes: vi.fn(),
     findSimilarPlayers: vi.fn(),
     getPlayerSubmission: vi.fn(),
+    acceptFilmSubmission: vi.fn(),
     listPlayerSubmissions: vi.fn(),
     reviewPlayerSubmission: vi.fn(),
     getPortalPendingSummary: vi.fn(),
@@ -77,6 +78,7 @@ vi.mock("@sentry/nextjs", () => ({
 }));
 
 import {
+  acceptFilmSubmissionAction,
   addPlayerExternalIdAction,
   addPlayerFilmAction,
   createPortalPlayerAction,
@@ -1009,11 +1011,45 @@ describe("portal admin actions", () => {
       });
     });
 
-    it("loads a submission for the entry form", async () => {
-      db.getPlayerSubmission.mockResolvedValue({ id: 7 });
-      expect(await getSubmissionForEntry("7")).toEqual({ id: 7 });
+    it("loads a reported move for the entry form, never film", async () => {
+      const move = { id: 7, payload: { type: "move", playerFirstName: "A" } };
+      db.getPlayerSubmission.mockResolvedValue(move);
+      expect(await getSubmissionForEntry("7")).toEqual(move);
       expect(db.getPlayerSubmission).toHaveBeenCalledWith(7);
       expect(await getSubmissionForEntry("junk")).toBeNull();
+      db.getPlayerSubmission.mockResolvedValue({
+        id: 8,
+        payload: { type: "film" },
+      });
+      expect(await getSubmissionForEntry("8")).toBeNull();
+      db.getPlayerSubmission.mockResolvedValue({ id: 9, payload: null });
+      expect(await getSubmissionForEntry("9")).toBeNull();
+      db.getPlayerSubmission.mockResolvedValue(null);
+      expect(await getSubmissionForEntry("10")).toBeNull();
+    });
+
+    it("adds a film submission to its player", async () => {
+      db.acceptFilmSubmission.mockResolvedValue({ playerId: 4, added: true });
+      expect(await acceptFilmSubmissionAction("7")).toMatchObject({
+        ok: true,
+        message: "Film added. Push to publish it.",
+        playerId: 4,
+      });
+      expect(db.acceptFilmSubmission).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 7 }),
+      );
+      db.acceptFilmSubmission.mockResolvedValue({ playerId: 4, added: false });
+      expect((await acceptFilmSubmissionAction(7)).message).toBe(
+        "They already had that link. Marked accepted.",
+      );
+      expect((await acceptFilmSubmissionAction("x")).ok).toBe(false);
+      db.acceptFilmSubmission.mockRejectedValueOnce(
+        new db.PortalWriteError("invalid_film", "Already reviewed."),
+      );
+      expect(await acceptFilmSubmissionAction(7)).toMatchObject({
+        ok: false,
+        message: "Already reviewed.",
+      });
     });
 
     it("closes a submission as accepted, rejected, or spam", async () => {

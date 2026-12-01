@@ -2,10 +2,12 @@ import { parsePlayerSlugId, playerPath } from "@redshirt-sports/db/portal";
 import { redshirtPlayerKeys } from "@redshirt-sports/sanity/external-refs";
 import { queryPlayerStories } from "@redshirt-sports/sanity/queries";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 
 import type { HomePost } from "@/components/home/home-page-content";
 import { LiveAdSlot } from "@/components/live-ad-slot";
+import { FilmSubmitForm } from "@/components/portal/film-submit-form";
 import {
   playerFullName,
   playerPageDescription,
@@ -171,5 +173,69 @@ export async function PlayerSubpageRoute({
     <PlayerSchoolsPage data={data} />
   ) : (
     <PlayerVisitsPage data={data} />
+  );
+}
+
+export async function playerFilmFormMetadata(
+  params: PlayerParams,
+): Promise<Metadata> {
+  if (!portalIsPublic()) return {};
+  const { slugId } = await params;
+  const resolved = await resolvePlayer(slugId);
+  if (resolved?.page.kind !== "player") return {};
+  const name = playerFullName(resolved.page.data.doc);
+  return getPageMetadata({
+    title: `Suggest Film of ${name}`,
+    description: `Send Redshirt Sports a link to ${name}'s highlights or game film. An editor checks every link.`,
+    slug: `${playerPath(resolved.page.data.doc)}/film`,
+    // A form, not a page anyone searches for.
+    noIndex: true,
+  });
+}
+
+/** `/players/<slug>-<id>/film`: the "suggest film" form, under the same checks as the profile. */
+export async function PlayerFilmFormRoute({
+  params,
+}: {
+  params: PlayerParams;
+}) {
+  const { slugId } = await params;
+  const resolved = await resolvePlayer(slugId);
+  if (!resolved) notFound();
+  const { parsed, page } = resolved;
+  if (page.kind === "redirect") permanentRedirect(`${playerPath(page)}/film`);
+  const { doc } = page.data;
+  if (parsed.slug !== doc.slug) permanentRedirect(`${playerPath(doc)}/film`);
+  const name = playerFullName(doc);
+  return (
+    <div className="max-w-site mx-auto px-4 pt-6 pb-12 lg:px-6">
+      <div className="max-w-2xl">
+        <nav
+          className="text-muted-foreground flex items-center gap-1 text-xs"
+          aria-label="Breadcrumb"
+        >
+          <Link
+            href={playerPath(doc)}
+            className="hover:text-foreground"
+            prefetch={false}
+          >
+            {name}
+          </Link>
+          <span aria-hidden>›</span>
+          <span className="text-foreground" aria-current="page">
+            Suggest film
+          </span>
+        </nav>
+        <h1 className="font-display mt-3 text-[2.1rem] leading-[1.08] font-extrabold sm:text-[2.6rem]">
+          Suggest film of {name}
+        </h1>
+        <p className="text-muted-foreground mt-3 mb-8 text-sm">
+          Highlights or a full game on Hudl, YouTube, or another video site. We
+          link to it; we don&apos;t copy or host it. An editor watches every
+          link before it appears on {name}&apos;s page.
+        </p>
+        <FilmSubmitForm playerId={doc.id} playerName={name} />
+      </div>
+    </div>
   );
 }

@@ -773,7 +773,13 @@ function FilmCard({ film }: { film: FilmView }) {
 }
 
 /** Links to film on Hudl, YouTube and the like. We link out; nothing embeds. */
-function Film({ sport }: { sport: PlayerSport }) {
+function Film({
+  sport,
+  suggestHref,
+}: {
+  sport: PlayerSport;
+  suggestHref: string;
+}) {
   const film = (sport.film ?? []).map(filmView);
   if (film.length === 0) return null;
   const more = film.length > FILM_SHOWN;
@@ -808,7 +814,26 @@ function Film({ sport }: { sport: PlayerSport }) {
           </ul>
         </details>
       ) : null}
+      <div className="mt-2">
+        <MoreLink href={suggestHref}>Suggest more film</MoreLink>
+      </div>
     </section>
+  );
+}
+
+/** No film yet: one quiet line asking for some, not an empty section. */
+function AskForFilm({ name, href }: { name: string; href: string }) {
+  return (
+    <p className="text-muted-foreground text-sm">
+      Have film of {name}?{" "}
+      <Link
+        href={href}
+        prefetch={false}
+        className="text-primary font-semibold hover:underline"
+      >
+        Suggest a link
+      </Link>
+    </p>
   );
 }
 
@@ -1011,9 +1036,12 @@ export function PlayerProfile({
             ) : (
               <>
                 <Schools data={data} sport={primary} />
-                <Film sport={primary} />
+                <Film sport={primary} suggestHref={`${path}/film`} />
                 <Journey data={data} sport={primary} />
                 <Stories stories={stories} />
+                {primary.film?.length ? null : (
+                  <AskForFilm name={name} href={`${path}/film`} />
+                )}
               </>
             )}
             <Note>

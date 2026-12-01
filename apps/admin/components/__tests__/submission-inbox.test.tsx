@@ -3,12 +3,16 @@ import userEvent from "@testing-library/user-event";
 
 const mocks = vi.hoisted(() => ({
   review: vi.fn(),
+  acceptFilm: vi.fn(),
   refresh: vi.fn(),
   success: vi.fn(),
   error: vi.fn(),
 }));
 
-vi.mock("@/actions/portal", () => ({ reviewSubmission: mocks.review }));
+vi.mock("@/actions/portal", () => ({
+  reviewSubmission: mocks.review,
+  acceptFilmSubmissionAction: mocks.acceptFilm,
+}));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: mocks.refresh }),
 }));
@@ -16,14 +20,18 @@ vi.mock("@redshirt-sports/ui/components/toast", () => ({
   toast: { success: mocks.success, error: mocks.error },
 }));
 
-import { submissionPayloadSchema } from "@redshirt-sports/db/portal";
+import {
+  filmSubmissionSchema,
+  moveSubmissionSchema,
+} from "@redshirt-sports/db/portal";
 
 import type { SubmissionInbox } from "@/actions/portal";
 import { EMPTY_BIO } from "@/components/portal/new-player-form";
 import { SubmissionInboxList } from "@/components/portal/submission-inbox";
 import { prefillFromSubmission } from "@/components/portal/submission-prefill";
 
-const payload = submissionPayloadSchema.parse({
+const payload = moveSubmissionSchema.parse({
+  type: "move",
   playerFirstName: "Test",
   playerLastName: "Submission",
   sportSlug: "football",
@@ -151,6 +159,76 @@ describe("submission inbox", () => {
     unmount();
     render(<SubmissionInboxList inbox={inbox([], { status: "spam" })} />);
     expect(screen.getByText("None.")).toBeInTheDocument();
+  });
+});
+
+describe("film in the inbox", () => {
+  afterEach(() => vi.clearAllMocks());
+  const film = filmSubmissionSchema.parse({
+    type: "film",
+    playerId: 100003,
+    playerName: "Tyler Danielson",
+    sportSlug: "football",
+    url: "https://www.hudl.com/video/3/1/senior",
+    title: "Senior highlights",
+    kind: "highlights",
+    postedOn: "2026-11-17",
+  });
+
+  it("shows the link to watch and adds it to the player in one click", async () => {
+    mocks.acceptFilm.mockResolvedValue({
+      ok: true,
+      message: "Film added. Push to publish it.",
+    });
+    render(
+      <SubmissionInboxList inbox={inbox([submission({ payload: film })])} />,
+    );
+    const card = screen
+      .getByRole("heading", { name: "Film of Tyler Danielson" })
+      .closest("li")!;
+    expect(within(card).getByText("Senior highlights")).toBeInTheDocument();
+    expect(within(card).getByText("Highlights")).toBeInTheDocument();
+    expect(
+      within(card).getByRole("link", {
+        name: "https://www.hudl.com/video/3/1/senior",
+      }),
+    ).toHaveAttribute("rel", "noopener noreferrer nofollow");
+    expect(
+      within(card).getByRole("link", { name: "Open player" }),
+    ).toHaveAttribute("href", "/portal/players/100003");
+    // Not a new player, and not "recorded elsewhere".
+    expect(within(card).queryByText("Add as a new player")).toBeNull();
+    expect(within(card).queryByText(/Done \(recorded/)).toBeNull();
+
+    await userEvent.click(
+      within(card).getByRole("button", { name: "Add to player" }),
+    );
+    await waitFor(() =>
+      expect(mocks.success).toHaveBeenCalledWith(
+        "Film added. Push to publish it.",
+      ),
+    );
+    expect(mocks.acceptFilm).toHaveBeenCalledWith(7);
+    expect(mocks.refresh).toHaveBeenCalled();
+  });
+
+  it("says why when it can't add the film", async () => {
+    mocks.acceptFilm.mockResolvedValue({
+      ok: false,
+      message: "That submission was already reviewed.",
+    });
+    render(
+      <SubmissionInboxList inbox={inbox([submission({ payload: film })])} />,
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Add to player" }),
+    );
+    await waitFor(() =>
+      expect(mocks.error).toHaveBeenCalledWith(
+        "That submission was already reviewed.",
+      ),
+    );
+    expect(mocks.refresh).not.toHaveBeenCalled();
   });
 });
 

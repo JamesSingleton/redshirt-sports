@@ -95,6 +95,12 @@ describe("player proxy", () => {
       request("/players/darnell-okafor-100007/visits"),
     );
     expect(passedThrough(ok)).toBe(true);
+    const form = await handlePlayerProxy(
+      request("/players/old-name-100007/film"),
+    );
+    expect(form.headers.get("location")).toBe(
+      "https://redshirtsports.com/players/darnell-okafor-100007/film",
+    );
     const moved = await handlePlayerProxy(
       request("/players/old-name-100007/schools"),
     );

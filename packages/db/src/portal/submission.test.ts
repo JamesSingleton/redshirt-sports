@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { submissionPayloadSchema, submitterSchema } from "./submission";
+import {
+  filmSubmissionSchema,
+  submissionPayloadSchema,
+  submitterSchema,
+} from "./submission";
 
 const base = {
   playerFirstName: " Test ",
@@ -17,6 +21,14 @@ const issues = (input: unknown) =>
   );
 
 describe("submission payload", () => {
+  it("reads a stored version 1 row, which has no type, as a move", () => {
+    expect(submissionPayloadSchema.parse({ ...base, v: 1 })).toMatchObject({
+      v: 1,
+      type: "move",
+      move: "entered",
+    });
+  });
+
   it("trims, versions, and drops blank optional fields", () => {
     expect(
       submissionPayloadSchema.parse({
@@ -27,7 +39,8 @@ describe("submission payload", () => {
         note: "  ",
       }),
     ).toEqual({
-      v: 1,
+      v: 2,
+      type: "move",
       playerFirstName: "Test",
       playerLastName: "Player",
       sportSlug: "football",
@@ -64,8 +77,8 @@ describe("submission payload", () => {
         ...base,
         move: "committed",
         destinationSchool: "Boise State",
-      }).destinationSchool,
-    ).toBe("Boise State");
+      }),
+    ).toMatchObject({ type: "move", destinationSchool: "Boise State" });
   });
 
   it("checks the date and the link", () => {
@@ -130,5 +143,57 @@ describe("submitter", () => {
       "Your name is required.",
       "Enter a valid email address.",
     ]);
+  });
+});
+
+describe("film submission", () => {
+  const film = {
+    type: "film",
+    playerId: 100003,
+    playerName: "Tyler Danielson",
+    sportSlug: "football",
+    url: " https://www.hudl.com/video/3/1/senior ",
+    title: " Senior highlights ",
+    kind: "highlights",
+    postedOn: "",
+    note: "",
+  };
+
+  it("trims, versions, and keeps it apart from moves", () => {
+    expect(submissionPayloadSchema.parse(film)).toEqual({
+      v: 2,
+      type: "film",
+      playerId: 100003,
+      playerName: "Tyler Danielson",
+      sportSlug: "football",
+      url: "https://www.hudl.com/video/3/1/senior",
+      title: "Senior highlights",
+      kind: "highlights",
+    });
+  });
+
+  it("refuses links off the film sites, blank titles, odd kinds, and future dates", () => {
+    const filmIssues = (input: object) =>
+      Object.fromEntries(
+        (
+          filmSubmissionSchema.safeParse({ ...film, ...input }).error?.issues ??
+          []
+        ).map((issue) => [issue.path[0], issue.message]),
+      );
+    expect(filmIssues({ url: "https://example.org/v/1" })).toEqual({
+      url: "Film must be on Hudl, YouTube, X, Instagram, MaxPreps, or Vimeo.",
+    });
+    expect(filmIssues({ url: "" })).toEqual({
+      url: "The film link is required.",
+    });
+    expect(filmIssues({ title: " " })).toEqual({
+      title: "A title is required.",
+    });
+    expect(filmIssues({ kind: "trailer" })).toEqual({
+      kind: "Pick what kind of film it is.",
+    });
+    expect(filmIssues({ postedOn: "2999-01-01" })).toEqual({
+      postedOn: "That date is in the future.",
+    });
   });
 });
