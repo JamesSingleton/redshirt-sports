@@ -73,7 +73,8 @@ describe("submitPortalMove", () => {
       submitterName: "Test Coach",
       submitterEmail: "coach@example.test",
       payload: {
-        v: 1,
+        v: 2,
+        type: "move",
         playerFirstName: "Test",
         playerLastName: "Player",
         sportSlug: "football",

@@ -866,6 +866,10 @@ describe("player profile page", () => {
     expect(first).toHaveTextContent("Hudl · Highlights · Nov 17, 2026");
     expect(first).toHaveTextContent("(opens Hudl)");
     expect(within(section).getByText("All 5 film links")).toBeInTheDocument();
+    expect(
+      within(section).getByRole("link", { name: /Suggest more film/ }),
+    ).toHaveAttribute("href", "/players/jalen-brooks-100000/film");
+    expect(screen.queryByText(/Have film of/)).toBeNull();
     // Nothing embedded.
     expect(container.querySelector("iframe")).toBeNull();
     // Schools come before film, film before the journey.
@@ -922,6 +926,11 @@ describe("player profile page", () => {
   it("has no Film section without film", async () => {
     render(await content("jalen-brooks-100000"));
     expect(screen.queryByRole("heading", { name: "Film" })).toBeNull();
+    // One quiet line asks for some instead.
+    expect(
+      screen.getByRole("link", { name: "Suggest a link" }),
+    ).toHaveAttribute("href", "/players/jalen-brooks-100000/film");
+    expect(screen.getByText(/Have film of Jalen Brooks\?/)).toBeInTheDocument();
   });
 
   it("also finds stories tagged with players merged into this one", async () => {

@@ -7,10 +7,18 @@ import {
   type Submitter,
   submissionPayloadSchema,
 } from "../portal/submission";
-import { playerSubmissionsTable, usersTable } from "../schema";
+import {
+  playerSportsTable,
+  playerSubmissionsTable,
+  sportsTable,
+  usersTable,
+} from "../schema";
+import { addPlayerFilmLocked } from "./player-film";
+import { lockPlayer, PortalWriteError, requireActivePlayer } from "./players";
 
-// The public "report a move" inbox. A submission never touches the player
-// tables: an editor reads it and enters the move themselves.
+// The public submissions inbox. A reported move never touches the player
+// tables: an editor reads it and enters the move themselves. A film link is
+// one click: `acceptFilmSubmission` attaches it once an editor has watched it.
 
 /** Store a submission from the public form. Inputs are validated by the caller. */
 export async function createPlayerSubmission(
@@ -147,4 +155,86 @@ export async function reviewPlayerSubmission(input: {
     .where(eq(playerSubmissionsTable.id, input.id))
     .returning({ id: playerSubmissionsTable.id });
   return updated.length > 0;
+}
+
+/**
+ * Attach a suggested film link to its player and mark the submission
+ * accepted, together. A link the player already has just closes the
+ * submission. Refused unless the submission is new and is film.
+ */
+export async function acceptFilmSubmission(input: {
+  id: number;
+  reviewerUserId?: string | null;
+}) {
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .select({
+        status: playerSubmissionsTable.status,
+        payload: playerSubmissionsTable.payload,
+      })
+      .from(playerSubmissionsTable)
+      .where(eq(playerSubmissionsTable.id, input.id))
+      .for("update");
+    const parsed = submissionPayloadSchema.safeParse(row?.payload);
+    if (!row || !parsed.success || parsed.data.type !== "film") {
+      throw new PortalWriteError(
+        "invalid_film",
+        "That submission isn't a film link.",
+      );
+    }
+    if (row.status !== "new") {
+      throw new PortalWriteError(
+        "invalid_film",
+        "That submission was already reviewed.",
+      );
+    }
+    const film = parsed.data;
+    await lockPlayer(tx, film.playerId);
+    await requireActivePlayer(tx, film.playerId);
+    const [sport] = await tx
+      .select({ id: playerSportsTable.id })
+      .from(playerSportsTable)
+      .innerJoin(sportsTable, eq(sportsTable.id, playerSportsTable.sportId))
+      .where(
+        and(
+          eq(playerSportsTable.playerId, film.playerId),
+          eq(sportsTable.slug, film.sportSlug),
+        ),
+      );
+    if (!sport) {
+      throw new PortalWriteError(
+        "invalid_film",
+        "The player no longer plays that sport here.",
+      );
+    }
+    let added = true;
+    try {
+      await addPlayerFilmLocked(tx, {
+        playerId: film.playerId,
+        playerSportId: sport.id,
+        url: film.url,
+        title: film.title,
+        kind: film.kind,
+        postedOn: film.postedOn ?? null,
+        actorUserId: input.reviewerUserId,
+      });
+    } catch (error) {
+      if (
+        !(error instanceof PortalWriteError && error.code === "film_exists")
+      ) {
+        throw error;
+      }
+      added = false;
+    }
+    await tx
+      .update(playerSubmissionsTable)
+      .set({
+        status: "accepted",
+        matchedPlayerId: film.playerId,
+        reviewedByUserId: input.reviewerUserId ?? null,
+        reviewedAt: new Date(),
+      })
+      .where(eq(playerSubmissionsTable.id, input.id));
+    return { playerId: film.playerId, added };
+  });
 }

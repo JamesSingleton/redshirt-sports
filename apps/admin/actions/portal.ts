@@ -22,6 +22,7 @@ import {
   VISIT_TYPES,
 } from "@redshirt-sports/db/portal";
 import {
+  acceptFilmSubmission,
   addPlayerExternalId,
   addPlayerFilm,
   createPortalPlayer,
@@ -887,10 +888,45 @@ export async function getSubmissionInbox(input: {
 export type SubmissionInbox = Awaited<ReturnType<typeof getSubmissionInbox>>;
 
 /** One submission, to prefill the Add player form. Null when it isn't there. */
+/** A reported move to start the Add player form from. Film submissions aren't new players. */
 export async function getSubmissionForEntry(id: unknown) {
   await requireArea("portal");
   const parsed = positiveId.safeParse(id);
-  return parsed.success ? getPlayerSubmission(parsed.data) : null;
+  if (!parsed.success) return null;
+  const submission = await getPlayerSubmission(parsed.data);
+  const payload = submission?.payload;
+  return submission && payload?.type === "move"
+    ? { ...submission, payload }
+    : null;
+}
+
+/**
+ * Add a suggested film link to its player and mark the submission accepted.
+ * An editor has watched it; the link's site and shape are checked again.
+ */
+export async function acceptFilmSubmissionAction(
+  id: unknown,
+): Promise<PortalActionResult> {
+  await requireArea("portal");
+  const parsed = positiveId.safeParse(id);
+  if (!parsed.success) return invalid(parsed.error);
+  try {
+    const result = await acceptFilmSubmission({
+      id: parsed.data,
+      reviewerUserId: await actorId(),
+    });
+    refresh(result.playerId);
+    revalidatePath("/portal/submissions");
+    return {
+      ok: true,
+      message: result.added
+        ? "Film added. Push to publish it."
+        : "They already had that link. Marked accepted.",
+      playerId: result.playerId,
+    };
+  } catch (error) {
+    return failure(error);
+  }
 }
 
 const reviewSchema = z.object({

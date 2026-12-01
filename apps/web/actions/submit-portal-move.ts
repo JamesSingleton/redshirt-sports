@@ -1,14 +1,11 @@
 "use server";
 
 import {
-  submissionPayloadSchema,
+  moveSubmissionSchema,
   submitterSchema,
 } from "@redshirt-sports/db/portal";
 import { createPlayerSubmission } from "@redshirt-sports/db/queries";
 import * as Sentry from "@sentry/nextjs";
-import { checkBotId } from "botid/server";
-import { headers } from "next/headers";
-import type { z } from "zod";
 
 import { portalIsPublic } from "@/lib/portal-data";
 import {
@@ -16,33 +13,18 @@ import {
   type SubmitField,
   type SubmitState,
 } from "@/lib/portal-submit";
-import { portalSubmissionRatelimit } from "@/server/ratelimit";
+import {
+  BOT_MESSAGE,
+  fieldErrors,
+  formText,
+  isBot,
+  LIMIT_MESSAGE,
+  SENT_MESSAGE,
+  SERVER_MESSAGE,
+  withinLimits,
+} from "@/server/submission-guard";
 
-const SENT: SubmitState = {
-  status: "sent",
-  message:
-    "Thanks. An editor will review this before anything appears on the site.",
-};
-
-function fieldErrors(...errors: (z.ZodError | undefined)[]) {
-  const out: Partial<Record<SubmitField, string>> = {};
-  for (const issue of errors.flatMap((error) => error?.issues ?? [])) {
-    const field = issue.path[0] as SubmitField;
-    out[field] ??= issue.message;
-  }
-  return out;
-}
-
-/** True when this key may submit again. Fails open: BotID still stands guard. */
-function allowed(key: string) {
-  return portalSubmissionRatelimit
-    .limit(key)
-    .then((result) => result.success)
-    .catch((error: unknown) => {
-      console.warn("Portal submission rate limiter unavailable:", error);
-      return true;
-    });
-}
+const SENT: SubmitState = { status: "sent", message: SENT_MESSAGE };
 
 /**
  * The public "report a move" form. Nothing here touches players or the
@@ -59,62 +41,37 @@ export async function submitPortalMove(
     return { status: "error", message: "Submissions aren't open yet." };
   }
 
-  const text = (name: string) => {
-    const value = formData.get(name);
-    return typeof value === "string" ? value : "";
-  };
   const values = Object.fromEntries(
-    SUBMIT_FIELDS.map((field) => [field, text(field).slice(0, 1000)]),
+    SUBMIT_FIELDS.map((field) => [field, formText(formData, field)]),
   ) as Record<SubmitField, string>;
 
   // Hidden from people; only a script fills it in.
-  if (text("website")) return SENT;
+  if (formText(formData, "website")) return SENT;
 
-  const verification = await checkBotId();
-  if (verification.isBot) {
-    return {
-      status: "error",
-      message:
-        "We couldn't verify this request. Please reload the page and try again.",
-      values,
-    };
+  if (await isBot()) {
+    return { status: "error", message: BOT_MESSAGE, values };
   }
 
   const submitter = submitterSchema.safeParse(values);
-  const payload = submissionPayloadSchema.safeParse(values);
+  const payload = moveSubmissionSchema.safeParse({ ...values, type: "move" });
   if (!submitter.success || !payload.success) {
     return {
       status: "error",
       message: "Please fix the highlighted fields.",
-      errors: fieldErrors(submitter.error, payload.error),
+      errors: fieldErrors<SubmitField>(submitter.error, payload.error),
       values,
     };
   }
 
-  const ip =
-    (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    "unknown";
-  const [ipOk, emailOk] = await Promise.all([
-    allowed(`ip:${ip}`),
-    allowed(`email:${submitter.data.submitterEmail}`),
-  ]);
-  if (!ipOk || !emailOk) {
-    return {
-      status: "error",
-      message: "That's a lot of submissions. Please try again in an hour.",
-      values,
-    };
+  if (!(await withinLimits(submitter.data.submitterEmail))) {
+    return { status: "error", message: LIMIT_MESSAGE, values };
   }
 
   try {
     await createPlayerSubmission({ ...submitter.data, payload: payload.data });
   } catch (error) {
     Sentry.captureException(error);
-    return {
-      status: "error",
-      message: "Something went wrong on our end. Please try again.",
-      values,
-    };
+    return { status: "error", message: SERVER_MESSAGE, values };
   }
   return SENT;
 }

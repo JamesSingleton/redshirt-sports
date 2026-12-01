@@ -4,7 +4,10 @@ import { type EntryValue, emptyEntry } from "@/components/portal/entry-fields";
 import { EMPTY_SOURCE } from "@/components/portal/fields";
 import type { BioValue } from "@/components/portal/new-player-form";
 
-type Payload = NonNullable<PlayerSubmission["payload"]>;
+type Payload = Extract<
+  NonNullable<PlayerSubmission["payload"]>,
+  { type: "move" }
+>;
 
 /** `2026-01-15` as the form's `datetime-local` value, at noon so no zone shifts the day. */
 const atNoon = (day: string) => `${day}T12:00`;

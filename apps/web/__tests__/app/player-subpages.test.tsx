@@ -27,6 +27,9 @@ vi.mock("@redshirt-sports/sanity/queries", () => ({
   queryPlayerStories: "PLAYER_STORIES",
 }));
 vi.mock("@/components/live-ad-slot", () => ({ LiveAdSlot: () => null }));
+vi.mock("@/actions/submit-player-film", () => ({
+  submitPlayerFilm: vi.fn(),
+}));
 vi.mock("@/components/json-ld", () => ({ JsonLdScript: () => null }));
 vi.mock("@/lib/get-base-url", () => ({
   getBaseUrl: () => "https://redshirtsports.com/",
@@ -61,6 +64,9 @@ vi.mock("next/link", () => ({
   ),
 }));
 
+import FilmPage, {
+  generateMetadata as filmMetadata,
+} from "@/app/players/[slugId]/film/page";
 import SchoolsPage, {
   generateMetadata as schoolsMetadata,
 } from "@/app/players/[slugId]/schools/page";
@@ -424,5 +430,52 @@ describe("player schools and visits pages", () => {
     expect(await schoolsMetadata(params("jalen-brooks-100000"))).toEqual({});
     mockPublic.mockReturnValue(false);
     expect(await visitsMetadata(params("jalen-brooks-100000"))).toEqual({});
+  });
+
+  it("asks for film of the player, sending only their id", async () => {
+    const { container } = render(await content(FilmPage as typeof SchoolsPage));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+      "Suggest film of Jalen Brooks",
+    );
+    expect(
+      container.querySelector('input[type="hidden"][name="playerId"]'),
+    ).toHaveAttribute("value", "100000");
+    expect(screen.getByLabelText(/^Link/)).toHaveAttribute("type", "url");
+    expect(screen.getByRole("link", { name: "Jalen Brooks" })).toHaveAttribute(
+      "href",
+      "/players/jalen-brooks-100000",
+    );
+  });
+
+  it("checks the film form's address like the profile, and keeps it out of search", async () => {
+    mockPublic.mockReturnValue(false);
+    expect(() => FilmPage(params("jalen-brooks-100000"))).toThrow(
+      "NEXT_NOT_FOUND",
+    );
+    expect(await filmMetadata(params("jalen-brooks-100000"))).toEqual({});
+    mockPublic.mockReturnValue(true);
+
+    const film = FilmPage as typeof SchoolsPage;
+    await expect(content(film, "old-name-100000")).rejects.toThrow(
+      "REDIRECT /players/jalen-brooks-100000/film",
+    );
+    mockPlayer.mockResolvedValueOnce({
+      kind: "redirect",
+      id: 100009,
+      slug: "jay-brooks",
+    });
+    await expect(content(film)).rejects.toThrow(
+      "REDIRECT /players/jay-brooks-100009/film",
+    );
+    mockPlayer.mockResolvedValueOnce(null);
+    await expect(content(film)).rejects.toThrow("NEXT_NOT_FOUND");
+
+    expect(await filmMetadata(params("jalen-brooks-100000"))).toMatchObject({
+      title: "Suggest Film of Jalen Brooks",
+      slug: "/players/jalen-brooks-100000/film",
+      noIndex: true,
+    });
+    mockPlayer.mockResolvedValueOnce(null);
+    expect(await filmMetadata(params("jalen-brooks-100000"))).toEqual({});
   });
 });

@@ -53,7 +53,7 @@ export async function handleAuthProxy(auth: AuthFn, req: NextRequest) {
 
 const PLAYERS_PREFIX = "/players/";
 /** Pages under a player's profile that the proxy checks like the profile. */
-const PLAYER_SUBPAGES = new Set(["schools", "visits"]);
+const PLAYER_SUBPAGES = new Set(["schools", "visits", "film"]);
 
 const playerAddress = createPlayerAddressCache(getPublishedPlayerAddress);
 

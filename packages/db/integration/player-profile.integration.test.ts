@@ -3,12 +3,18 @@ import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { MAX_FILM_PER_SPORT } from "../src/portal/constants";
+import { filmSubmissionSchema } from "../src/portal/submission";
 import { mergePlayers } from "../src/queries/player-duplicates";
 import {
   addPlayerFilm,
   listPlayerFilm,
   removePlayerFilm,
 } from "../src/queries/player-film";
+import {
+  acceptFilmSubmission,
+  createPlayerSubmission,
+  getPlayerSubmission,
+} from "../src/queries/player-submissions";
 import { PortalWriteError } from "../src/queries/players";
 import {
   createPortalPlayer,
@@ -21,6 +27,7 @@ import { recordRecruitmentEvent } from "../src/queries/recruitments";
 import {
   playerAuditLogTable,
   playerFilmTable,
+  playerSubmissionsTable,
   playersTable,
   schoolsTable,
   sportsTable,
@@ -408,5 +415,125 @@ describe("visits", () => {
         sql`update recruitment_events set type = 'coach_visit', school_name = 'Idaho' where type = 'entered'`,
       ),
     ).rejects.toThrow();
+  });
+});
+
+describe("film submissions", () => {
+  const suggest = (
+    playerId: number,
+    url = "https://www.hudl.com/video/3/9/fan",
+  ) =>
+    createPlayerSubmission({
+      submitterRole: "parent",
+      submitterName: "Test Parent",
+      submitterEmail: "parent@example.test",
+      payload: filmSubmissionSchema.parse({
+        type: "film",
+        playerId,
+        playerName: "Jalen Brooks",
+        sportSlug: "football",
+        url,
+        title: "Junior highlights",
+        kind: "highlights",
+      }),
+    });
+
+  it("adds the film to the player and accepts the submission together", async () => {
+    const { id, sport } = await newPlayer();
+    await pushPortal({ trigger: "admin" });
+    const { id: submissionId } = await suggest(id);
+
+    expect(await acceptFilmSubmission({ id: submissionId })).toEqual({
+      playerId: id,
+      added: true,
+    });
+    expect(await listPlayerFilm([sport.id])).toEqual([
+      expect.objectContaining({
+        url: "https://www.hudl.com/video/3/9/fan",
+        site: "hudl",
+        title: "Junior highlights",
+      }),
+    ]);
+    expect(await getPlayerSubmission(submissionId)).toMatchObject({
+      status: "accepted",
+      matchedPlayerId: id,
+      reviewedAt: expect.any(Date),
+      payload: { type: "film", playerId: id },
+    });
+    const [player] = await db
+      .select({ pendingSince: playersTable.pendingSince })
+      .from(playersTable)
+      .where(eq(playersTable.id, id));
+    expect(player?.pendingSince).not.toBeNull();
+
+    // Once only.
+    await expect(
+      acceptFilmSubmission({ id: submissionId }),
+    ).rejects.toMatchObject({ code: "invalid_film" });
+  });
+
+  it("accepts a link the player already has without adding it twice", async () => {
+    const { id, sport } = await newPlayer();
+    await addPlayerFilm({
+      playerId: id,
+      playerSportId: sport.id,
+      url: "https://www.hudl.com/video/3/9/fan",
+      title: "Already here",
+      kind: "game",
+    });
+    const { id: submissionId } = await suggest(id);
+    expect(await acceptFilmSubmission({ id: submissionId })).toEqual({
+      playerId: id,
+      added: false,
+    });
+    expect(await listPlayerFilm([sport.id])).toHaveLength(1);
+    expect((await getPlayerSubmission(submissionId))?.status).toBe("accepted");
+  });
+
+  it("refuses a reported move, and leaves nothing half done", async () => {
+    const { id: playerId } = await newPlayer();
+    const [row] = await db
+      .insert(playerSubmissionsTable)
+      .values({
+        submitterRole: "coach",
+        submitterEmail: "coach@example.test",
+        // A version 1 row: no type, so it reads as a move.
+        payload: {
+          v: 1,
+          playerFirstName: "Test",
+          playerLastName: "Player",
+          sportSlug: "football",
+          currentSchool: "Montana",
+          move: "entered",
+        },
+      })
+      .returning({ id: playerSubmissionsTable.id });
+    expect((await getPlayerSubmission(row!.id))?.payload).toMatchObject({
+      type: "move",
+      v: 1,
+    });
+    await expect(acceptFilmSubmission({ id: row!.id })).rejects.toMatchObject({
+      code: "invalid_film",
+    });
+
+    // A sport the player no longer has rolls back without accepting.
+    const { id: filmId } = await createPlayerSubmission({
+      submitterRole: "parent",
+      submitterEmail: "parent@example.test",
+      submitterName: "Test Parent",
+      payload: filmSubmissionSchema.parse({
+        type: "film",
+        playerId,
+        playerName: "Jalen Brooks",
+        sportSlug: "baseball",
+        url: "https://youtu.be/abc",
+        title: "Swing",
+        kind: "highlights",
+      }),
+    });
+    await expect(acceptFilmSubmission({ id: filmId })).rejects.toMatchObject({
+      code: "invalid_film",
+    });
+    expect((await getPlayerSubmission(filmId))?.status).toBe("new");
   });
 });
