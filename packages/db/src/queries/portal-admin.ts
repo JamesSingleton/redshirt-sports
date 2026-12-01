@@ -79,7 +79,9 @@ const recruitmentSummaryColumns = {
   eligibilityYears: recruitmentsTable.eligibilityYears,
   isGradTransfer: recruitmentsTable.isGradTransfer,
   originSchoolId: recruitmentsTable.originSchoolId,
-  originName: sql<string>`coalesce(${originSchool.name}, ${recruitmentsTable.originSchoolName})`,
+  originName: sql<
+    string | null
+  >`coalesce(${originSchool.name}, ${recruitmentsTable.originSchoolName})`,
   destinationSchoolId: recruitmentsTable.destinationSchoolId,
   destinationName: sql<
     string | null
@@ -327,7 +329,12 @@ export async function getPortalPlayer(playerId: number) {
   };
 }
 
-export type PortalEntryInput = Omit<
+/** `Omit` that keeps a union a union (plain `Omit` flattens it to the shared keys). */
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown
+  ? Omit<T, K>
+  : never;
+
+export type PortalEntryInput = DistributiveOmit<
   OpenRecruitmentInput,
   "playerId" | "actorUserId"
 >;

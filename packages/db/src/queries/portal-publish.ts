@@ -9,6 +9,7 @@ import {
 import {
   INTEREST_EVENT_TYPES,
   type PortalPushTrigger,
+  type RecruitmentKind,
 } from "../portal/constants";
 import {
   playerAuditLogTable,
@@ -177,8 +178,14 @@ async function sportCycleTags(
   tx: Tx,
   query: ReturnType<typeof sql>,
 ): Promise<string[]> {
-  const rows = await tx.execute<{ slug: string; cycle_year: number }>(query);
-  return rows.map((row) => portalWireTag(row.slug, Number(row.cycle_year)));
+  const rows = await tx.execute<{
+    slug: string;
+    cycle_year: number;
+    kind: RecruitmentKind;
+  }>(query);
+  return rows.map((row) =>
+    portalWireTag(row.slug, Number(row.cycle_year), row.kind),
+  );
 }
 
 export interface PortalPushResult {
@@ -238,7 +245,7 @@ export async function pushPortal({
     const tagsBefore = await sportCycleTags(
       tx,
       sql`
-        select distinct sp.slug, w.cycle_year
+        select distinct sp.slug, w.cycle_year, w.kind
         from public.published_wire_events w
         join public.sports sp on sp.id = w.sport_id
         where ${inBatch("w.player_id")}
@@ -285,9 +292,9 @@ export async function pushPortal({
             and p.hidden_at is null
             and e.voided_at is null
             and e.type not in (${interestTypes})
-          returning sport_id, cycle_year
+          returning sport_id, cycle_year, kind
         )
-        select distinct sp.slug, i.cycle_year
+        select distinct sp.slug, i.cycle_year, i.kind
         from inserted i join public.sports sp on sp.id = i.sport_id
       `,
     );

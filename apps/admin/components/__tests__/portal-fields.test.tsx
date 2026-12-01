@@ -18,6 +18,12 @@ vi.mock("next/navigation", () => ({
 vi.mock("@redshirt-sports/ui/components/toast", () => ({ toast: mockToast }));
 
 import {
+  EntryFields,
+  type EntryValue,
+  emptyEntry,
+  entryPayload,
+} from "@/components/portal/entry-fields";
+import {
   defaultCycleYear,
   localNow,
   localToIso,
@@ -97,5 +103,46 @@ describe("PortalPushBar", () => {
     expect(screen.getByText(/for 1 player,/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Push to site" }));
     expect(mockToast.error).toHaveBeenCalledWith("Push failed");
+  });
+});
+
+describe("entry fields", () => {
+  const sports = [{ id: "s-fb", slug: "football", name: "Football" }];
+
+  it("asks a high school recruit for a class, not a school to leave", () => {
+    const transfer = emptyEntry("s-fb");
+    const { rerender } = render(
+      <EntryFields value={transfer} onChange={() => {}} sports={sports} />,
+    );
+    expect(screen.getByText("Leaving")).toBeVisible();
+    expect(screen.getByText("Cycle")).toBeInTheDocument();
+
+    const recruit: EntryValue = { ...transfer, kind: "high_school" };
+    rerender(
+      <EntryFields value={recruit} onChange={() => {}} sports={sports} />,
+    );
+    expect(screen.getByText("Class of")).toBeInTheDocument();
+    expect(screen.getByText("Recruiting since")).toBeInTheDocument();
+    expect(screen.getByText("Leaving").closest("div.hidden")).not.toBeNull();
+
+    const payload = entryPayload(recruit);
+    expect(payload).toMatchObject({ kind: "high_school", sportId: "s-fb" });
+    expect(payload).not.toHaveProperty("origin");
+    expect(entryPayload(transfer)).toMatchObject({
+      kind: "transfer",
+      origin: { schoolId: null, schoolName: null },
+    });
+  });
+
+  it("offers the high school kind only where it applies", () => {
+    render(
+      <EntryFields
+        value={emptyEntry("s-fb")}
+        onChange={() => {}}
+        sports={sports}
+        allowHighSchool={false}
+      />,
+    );
+    expect(screen.queryByText("Type")).toBeNull();
   });
 });
