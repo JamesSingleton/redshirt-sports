@@ -52,7 +52,6 @@ import {
 } from "@/components/portal/player-format";
 import {
   formatWireDate,
-  portalSportLabel,
   schoolView,
   type WireSchoolView,
 } from "@/components/portal/wire-format";
@@ -61,6 +60,14 @@ import CustomImage from "@/components/sanity-image";
 import { postArchiveKicker } from "@/lib/news-archive";
 import { portalWirePath } from "@/lib/portal-data";
 import { sportHubPath, sportNavLabel } from "@/lib/sport-nav";
+
+/**
+ * The header's player block. Phones: headshot and name side by side, the
+ * facts full width under both. Tablet up: the facts under the name, beside
+ * the headshot. The skeleton uses the same grid, so nothing shifts.
+ */
+const HEADER_GRID =
+  "grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 gap-y-4 [grid-template-areas:'photo_name'_'facts_facts'] md:grid-rows-[auto_1fr] md:gap-y-0 md:[grid-template-areas:'photo_name'_'photo_facts'] lg:gap-x-6";
 
 /**
  * The headshot square: 100px on phones, 160 on tablets, 300 on desktop. The
@@ -230,19 +237,44 @@ function MoveCardView({ move }: { move: MoveCard }) {
 }
 
 /** Number, position, size, class: label over value, hairlines between. */
-export function FactsRow({ facts }: { facts: HeaderFact[] }) {
+/**
+ * Number, position, size, class: label over value, hairlines between.
+ * `inline` sits under the player's name, beside the headshot: no rule above,
+ * and it wraps rather than squeezing when the name column is narrow.
+ */
+export function FactsRow({
+  facts,
+  inline = false,
+}: {
+  facts: HeaderFact[];
+  inline?: boolean;
+}) {
   if (facts.length === 0) return null;
   return (
-    <dl className="mt-5 grid grid-cols-2 gap-y-3 border-t pt-4 sm:flex sm:gap-y-0 sm:divide-x">
+    <dl
+      className={
+        inline
+          ? "flex flex-wrap gap-y-2 divide-x md:mt-4"
+          : "mt-5 grid grid-cols-2 gap-y-3 border-t pt-4 sm:flex sm:gap-y-0 sm:divide-x"
+      }
+    >
       {facts.map((fact) => (
         <div
           key={fact.label}
-          className="min-w-0 sm:px-5 sm:first:pl-0 sm:last:pr-0"
+          className={cn(
+            "min-w-0 first:pl-0 last:pr-0",
+            inline ? "px-4 sm:px-5" : "sm:px-5 sm:first:pl-0 sm:last:pr-0",
+          )}
         >
           <dt className="text-muted-foreground text-[11px] font-semibold tracking-wide uppercase">
             {fact.label}
           </dt>
-          <dd className="font-display tabular mt-1 text-2xl leading-none font-extrabold lg:text-[1.75rem]">
+          <dd
+            className={cn(
+              "font-display tabular mt-1 leading-none font-extrabold",
+              "text-2xl lg:text-[1.75rem]",
+            )}
+          >
             {fact.full ? (
               <abbr title={fact.full} className="no-underline">
                 {fact.value}
@@ -282,20 +314,8 @@ function Band({
         ? undefined
         : latest?.origin;
   const headedView = schoolView(data, headed);
-  const sportLabel = sport ? portalSportLabel(sport.sportSlug) : null;
   const hometown = playerHometown(doc);
   const facts = headerFacts(sport, latest);
-  const kicker = [
-    highSchool ? "Recruiting" : "Transfer Portal",
-    sportLabel,
-    latest
-      ? highSchool
-        ? `Class of ${latest.cycleYear}`
-        : String(latest.cycleYear)
-      : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
 
   return (
     <div className="from-muted/60 to-background border-b bg-gradient-to-b">
@@ -327,8 +347,8 @@ function Band({
         */}
         <div className="relative mt-4 flex flex-col gap-5 lg:flex-row lg:items-start lg:gap-8">
           <div className="min-w-0 flex-1">
-            <div className="flex items-start gap-4 pr-12 lg:gap-6 lg:pr-0">
-              <div className="relative shrink-0">
+            <div className={HEADER_GRID}>
+              <div className="relative shrink-0 [grid-area:photo]">
                 <div
                   className={cn(
                     "from-muted to-muted/40 text-muted-foreground/35 relative overflow-hidden rounded-xl bg-gradient-to-b lg:rounded-2xl",
@@ -356,11 +376,9 @@ function Band({
                   />
                 ) : null}
               </div>
-              <div className="min-w-0 pt-0.5">
-                {sportLabel ? (
-                  <div className="kicker text-primary">{kicker}</div>
-                ) : null}
-                <h1 className="font-display sm:text-headline lg:text-headline-lg mt-1 flex flex-wrap items-center gap-x-3 text-[2.1rem] leading-[1.08] font-extrabold">
+              {/* Clear of the share button, which sits top right until desktop. */}
+              <div className="min-w-0 pt-0.5 pr-12 [grid-area:name] lg:pr-0">
+                <h1 className="font-display sm:text-headline lg:text-headline-lg flex flex-wrap items-center gap-x-3 text-[2.1rem] leading-[1.08] font-extrabold">
                   {name}
                   {latest?.isGradTransfer && !highSchool ? (
                     <GradCap iconClassName="size-7" />
@@ -383,8 +401,10 @@ function Band({
                   </p>
                 ) : null}
               </div>
+              <div className="min-w-0 [grid-area:facts]">
+                <FactsRow facts={facts} inline />
+              </div>
             </div>
-            <FactsRow facts={facts} />
           </div>
           {latest ? (
             <div className="lg:w-[400px] lg:shrink-0">
@@ -1037,29 +1057,29 @@ export function PlayerProfile({
   const latest = primary?.recruitments[0];
   const name = playerFullName(doc);
   const path = playerPath(doc);
+  // A recruit's trail is the recruiting tracker; a transfer's runs through
+  // the sport to its portal tracker.
   const breadcrumbs = [
     { name: "Home", path: "/" },
-    ...(primary
-      ? [
-          {
-            name: sportNavLabel(primary.sportSlug, primary.sportSlug),
-            path: sportHubPath(primary.sportSlug),
-          },
-          isHighSchool(latest)
-            ? {
-                name: "Recruiting",
-                path: portalWirePath(
-                  primary.sportSlug,
-                  undefined,
-                  "high_school",
-                ),
-              }
-            : {
-                name: "Transfer Portal",
-                path: portalWirePath(primary.sportSlug),
-              },
-        ]
-      : []),
+    ...(!primary
+      ? []
+      : isHighSchool(latest)
+        ? [
+            {
+              name: "Recruiting",
+              path: portalWirePath(primary.sportSlug, undefined, "high_school"),
+            },
+          ]
+        : [
+            {
+              name: sportNavLabel(primary.sportSlug, primary.sportSlug),
+              path: sportHubPath(primary.sportSlug),
+            },
+            {
+              name: "Transfer Portal",
+              path: portalWirePath(primary.sportSlug),
+            },
+          ]),
     { name, path },
   ];
   const lists =
@@ -1130,16 +1150,16 @@ export function PlayerProfileSkeleton() {
       <div className="from-muted/60 to-background border-b bg-gradient-to-b">
         <div className="max-w-site mx-auto flex flex-col gap-4 px-4 py-5 lg:px-6">
           <div className="bg-muted h-3 w-48 animate-pulse rounded" />
-          <div className="flex gap-6">
+          <div className={HEADER_GRID}>
             <div
               className={cn(
-                "bg-muted animate-pulse rounded-xl lg:rounded-2xl",
+                "bg-muted animate-pulse rounded-xl [grid-area:photo] lg:rounded-2xl",
                 HEADSHOT_SIZE,
               )}
             />
-            <div className="bg-muted h-16 w-72 max-w-full animate-pulse rounded" />
+            <div className="bg-muted h-10 w-72 max-w-full animate-pulse rounded [grid-area:name] lg:h-14" />
+            <div className="bg-muted h-12 w-64 max-w-full animate-pulse rounded [grid-area:facts] md:mt-4" />
           </div>
-          <div className="bg-muted h-11 w-80 max-w-full animate-pulse rounded" />
           <div className="bg-muted h-28 w-full animate-pulse rounded-xl" />
         </div>
       </div>

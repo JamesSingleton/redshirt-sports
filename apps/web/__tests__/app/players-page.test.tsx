@@ -207,9 +207,8 @@ describe("player profile page", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
       "Jalen Brooks",
     );
-    expect(
-      screen.getByText("Transfer Portal · Football · 2026"),
-    ).toBeInTheDocument();
+    // No kicker over the name: the breadcrumb and move card already say it.
+    expect(screen.queryByText(/Transfer Portal ·/)).toBeNull();
     // The facts row: short values, spelled out on hover and for screen readers.
     const facts = container.querySelector("dl")!;
     expect(facts).toHaveTextContent("Position");
@@ -1057,10 +1056,10 @@ describe("player profile page", () => {
     it("reads as recruiting, not the transfer portal", async () => {
       mockPlayer.mockResolvedValue(player(playerData({ doc: recruitDoc() })));
       const { container } = render(await content("jalen-brooks-100000"));
+      // The trail is just the recruiting tracker: a recruit isn't in college yet.
       expect(
-        screen.getByText("Recruiting · Football · Class of 2027"),
-      ).toBeInTheDocument();
-      expect(screen.queryByText(/Transfer Portal ·/)).toBeNull();
+        screen.getByRole("navigation", { name: "Breadcrumb" }),
+      ).toHaveTextContent(/^RecruitingJalen Brooks$/);
       // The class, as a year, spelled out on hover.
       const facts = container.querySelector("dl")!;
       expect(within(facts).getByTitle("Class of 2027")).toHaveTextContent(
@@ -1229,7 +1228,9 @@ describe("player profile page", () => {
       mockPlayer.mockResolvedValue(player(playerData({ doc: mixed })));
       render(await content("jalen-brooks-100000"));
       expect(
-        screen.getByText("Transfer Portal · Football · 2026"),
+        within(
+          screen.getByRole("navigation", { name: "Breadcrumb" }),
+        ).getByRole("link", { name: "Transfer Portal" }),
       ).toBeInTheDocument();
       expect(screen.queryByText(/Class of 2023/)).toBeNull();
     });
