@@ -23,6 +23,7 @@ import {
   divisionsTable,
   playerEnrollmentsTable,
   playerSportsTable,
+  playersTable,
   recruitmentEventsTable,
   recruitmentsTable,
   type SelectRecruitment,
@@ -402,27 +403,47 @@ async function applyState(
   return updated;
 }
 
-export interface OpenRecruitmentInput extends EventSource {
+interface OpenRecruitmentBase extends EventSource {
   playerId: number;
   sportId: string;
-  cycleYear: number;
-  kind?: RecruitmentKind;
-  /** The school the player is leaving. */
-  origin: SchoolRef;
-  /** First season at the origin school, if we have no enrollment on file yet. */
-  originStartYear?: number;
   enteredAt: Date;
-  classAtEntry?: PlayerClassCode | null;
-  eligibilityYears?: number | null;
-  isGradTransfer?: boolean;
   attributes?: PlayerSportAttributes;
   actorUserId?: string | null;
 }
 
+/** A college player entering the transfer portal. */
+export interface OpenTransferInput extends OpenRecruitmentBase {
+  kind?: "transfer";
+  /** The season the player would next play: 2027 for the January 2027 window. */
+  cycleYear: number;
+  /** The school the player is leaving. */
+  origin: SchoolRef;
+  /** First season at the origin school, if we have no enrollment on file yet. */
+  originStartYear?: number;
+  classAtEntry?: PlayerClassCode | null;
+  eligibilityYears?: number | null;
+  isGradTransfer?: boolean;
+}
+
 /**
- * A player enters the portal: one recruitment and its `entered` event, created
+ * A high school player being recruited. No origin school: the high school
+ * is on the player (`players.high_school_name`), and enrolling at a college
+ * creates their first enrollment.
+ */
+export interface OpenHighSchoolInput extends OpenRecruitmentBase {
+  kind: "high_school";
+  /** The class: the year they graduate, which is the season they'd first play. */
+  cycleYear: number;
+}
+
+export type OpenRecruitmentInput = OpenTransferInput | OpenHighSchoolInput;
+
+/**
+ * A recruitment opens: one recruitment and its `entered` event, created
  * together. Refused while the player already has an open recruitment in the
- * sport, or if `origin` is not the school we have them at.
+ * sport. A transfer is also refused if `origin` is not the school we have
+ * them at; a high school recruitment, if they've already played in college
+ * or their class on file is a different year.
  */
 export async function openRecruitment(input: OpenRecruitmentInput) {
   return db.transaction(async (tx) => {
@@ -456,8 +477,12 @@ export async function openRecruitmentLocked(
   if (open) {
     throw new PortalWriteError(
       "recruitment_open",
-      "Player is already in the portal. Record the next move on that entry.",
+      "Player already has an open recruitment in this sport. Record the next move on it.",
     );
+  }
+
+  if (input.kind === "high_school") {
+    return openHighSchoolLocked(tx, input, playerSport);
   }
 
   const origin = toSchool(input.origin);
@@ -540,6 +565,84 @@ export async function openRecruitmentLocked(
     entityId: event.id,
     action: "entered",
     after: { recruitmentId: recruitment.id, ...origin },
+    actorUserId: input.actorUserId,
+  });
+  await markPlayerPending(tx, input.playerId);
+  return { recruitment, event, playerSport };
+}
+
+/** The high school half of `openRecruitmentLocked`, past the shared checks. */
+async function openHighSchoolLocked(
+  tx: DbTransaction,
+  input: OpenHighSchoolInput,
+  playerSport: { id: number },
+) {
+  const playerSportId = playerSport.id;
+  const [college] = await tx
+    .select({ id: playerEnrollmentsTable.id })
+    .from(playerEnrollmentsTable)
+    .where(eq(playerEnrollmentsTable.playerSportId, playerSportId))
+    .limit(1);
+  if (college) {
+    throw new PortalWriteError(
+      "already_in_college",
+      "Player has already played in college in this sport. Use a transfer portal entry instead.",
+    );
+  }
+  const [player] = await tx
+    .select({ hsGradYear: playersTable.hsGradYear })
+    .from(playersTable)
+    .where(eq(playersTable.id, input.playerId));
+  if (player?.hsGradYear && player.hsGradYear !== input.cycleYear) {
+    throw new PortalWriteError(
+      "class_mismatch",
+      `Player is in the class of ${player.hsGradYear} on file. Fix their bio first if they reclassified.`,
+    );
+  }
+  if (!player?.hsGradYear) {
+    await tx
+      .update(playersTable)
+      .set({ hsGradYear: input.cycleYear })
+      .where(eq(playersTable.id, input.playerId));
+  }
+
+  const [recruitment] = await tx
+    .insert(recruitmentsTable)
+    .values({
+      playerSportId,
+      kind: "high_school",
+      cycleYear: input.cycleYear,
+      status: "entered",
+      statusAt: input.enteredAt,
+      enteredAt: input.enteredAt,
+    })
+    .returning(recruitmentColumns);
+  if (!recruitment) throw new Error("Recruitment insert returned no row.");
+
+  const [event] = await tx
+    .insert(recruitmentEventsTable)
+    .values({
+      recruitmentId: recruitment.id,
+      type: "entered",
+      occurredAt: input.enteredAt,
+      sourceType: input.sourceType ?? null,
+      sourceUrl: input.sourceUrl ?? null,
+      sourceNote: input.sourceNote ?? null,
+      createdByUserId: input.actorUserId ?? null,
+    })
+    .returning({ id: recruitmentEventsTable.id });
+  if (!event) throw new Error("Event insert returned no row.");
+
+  await writePlayerAudit(tx, {
+    playerId: input.playerId,
+    entity: "recruitment_events",
+    entityId: event.id,
+    action: "entered",
+    after: {
+      recruitmentId: recruitment.id,
+      kind: "high_school",
+      classOf: input.cycleYear,
+    },
     actorUserId: input.actorUserId,
   });
   await markPlayerPending(tx, input.playerId);

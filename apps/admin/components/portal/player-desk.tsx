@@ -275,7 +275,16 @@ function ExternalIdsCard({
   );
 }
 
-function EventRow({ playerId, event }: { playerId: number; event: Event }) {
+function EventRow({
+  playerId,
+  event,
+  highSchool = false,
+}: {
+  playerId: number;
+  event: Event;
+  /** A high school recruitment opens; it doesn't enter the portal. */
+  highSchool?: boolean;
+}) {
   const { pending, run } = useRunner();
   const [undoing, setUndoing] = useState(false);
   const [reason, setReason] = useState("");
@@ -288,7 +297,9 @@ function EventRow({ playerId, event }: { playerId: number; event: Event }) {
             voided ? "text-muted-foreground line-through" : "font-medium"
           }
         >
-          {EVENT_LABELS[event.type] ?? event.type}
+          {highSchool && event.type === "entered"
+            ? "Recruitment opened"
+            : (EVENT_LABELS[event.type] ?? event.type)}
           {event.schoolName ? `: ${event.schoolName}` : ""}
         </span>
         {event.visitType ? (
@@ -575,6 +586,7 @@ function RecruitmentBlock({
   recruitment: Recruitment;
 }) {
   const open = recruitment.closedAt === null;
+  const highSchool = recruitment.kind === "high_school";
   const offers = recruitment.events.filter(
     (event) => event.type === "offered" && event.voidedAt === null,
   );
@@ -582,7 +594,9 @@ function RecruitmentBlock({
     <div className="flex flex-col gap-3 rounded-md border p-3">
       <div className="flex flex-wrap items-center gap-2">
         <p className="font-medium">
-          {recruitment.cycleYear}: {recruitment.originName}
+          {highSchool
+            ? `Class of ${recruitment.cycleYear}: high school recruit`
+            : `${recruitment.cycleYear}: ${recruitment.originName ?? "Unknown school"}`}
           {recruitment.destinationName
             ? ` → ${recruitment.destinationName}`
             : ""}
@@ -609,7 +623,12 @@ function RecruitmentBlock({
       </div>
       <ol className="flex flex-col gap-1">
         {recruitment.events.map((event) => (
-          <EventRow key={event.id} playerId={playerId} event={event} />
+          <EventRow
+            key={event.id}
+            playerId={playerId}
+            event={event}
+            highSchool={highSchool}
+          />
         ))}
       </ol>
       {open ? <MoveForm playerId={playerId} recruitment={recruitment} /> : null}
@@ -623,6 +642,7 @@ function EnterPortalForm({
   sportId,
   lockSport,
   origin,
+  allowHighSchool,
   onDone,
 }: {
   playerId: number;
@@ -630,6 +650,8 @@ function EnterPortalForm({
   sportId: string;
   lockSport: boolean;
   origin: SchoolValue | null;
+  /** Only for a sport with no college career on file. */
+  allowHighSchool: boolean;
   onDone: () => void;
 }) {
   const { pending, run } = useRunner();
@@ -644,6 +666,7 @@ function EnterPortalForm({
         sports={sports}
         lockedSport={lockSport}
         lockedOrigin={origin !== null}
+        allowHighSchool={allowHighSchool}
       />
       <div className="flex gap-2">
         <Button
@@ -656,7 +679,7 @@ function EnterPortalForm({
             )
           }
         >
-          Save entry
+          {entry.kind === "high_school" ? "Save recruit" : "Save entry"}
         </Button>
         <Button size="sm" variant="ghost" onClick={onDone}>
           Cancel
@@ -908,6 +931,7 @@ function SportCard({
                   }
                 : null
             }
+            allowHighSchool={sport.enrollments.length === 0}
             onDone={() => setEntering(false)}
           />
         ) : (
@@ -917,7 +941,9 @@ function SportCard({
               variant="outline"
               onClick={() => setEntering(true)}
             >
-              Entered the portal again
+              {sport.enrollments.length === 0
+                ? "Open a recruitment"
+                : "Entered the portal again"}
             </Button>
           </div>
         )}
@@ -962,7 +988,7 @@ export function PlayerDesk({ page }: { page: PortalPlayerPage }) {
         addingSport ? (
           <Card>
             <CardHeader>
-              <CardTitle>Portal entry in another sport</CardTitle>
+              <CardTitle>Recruitment in another sport</CardTitle>
             </CardHeader>
             <CardContent>
               <EnterPortalForm
@@ -971,6 +997,7 @@ export function PlayerDesk({ page }: { page: PortalPlayerPage }) {
                 sportId={otherSports[0]?.id ?? ""}
                 lockSport={false}
                 origin={null}
+                allowHighSchool
                 onDone={() => setAddingSport(false)}
               />
             </CardContent>
@@ -979,8 +1006,8 @@ export function PlayerDesk({ page }: { page: PortalPlayerPage }) {
           <div>
             <Button variant="outline" onClick={() => setAddingSport(true)}>
               {player.sports.length === 0
-                ? "Enter the portal"
-                : "Add a portal entry in another sport"}
+                ? "Open a recruitment"
+                : "Add a recruitment in another sport"}
             </Button>
           </div>
         )

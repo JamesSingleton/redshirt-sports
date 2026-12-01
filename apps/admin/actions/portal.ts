@@ -157,7 +157,8 @@ const filmSchema = z.object({
     ),
 });
 
-const entrySchema = sourceSchema.extend({
+const transferEntrySchema = sourceSchema.extend({
+  kind: z.literal("transfer"),
   sportId: z.string().min(1, "Pick a sport."),
   cycleYear: z.coerce.number().int().min(2000).max(2100),
   origin: schoolSchema,
@@ -167,6 +168,28 @@ const entrySchema = sourceSchema.extend({
   isGradTransfer: z.boolean().optional(),
   attributes: attributesSchema.optional(),
 });
+
+/** A high school recruit: their class year instead of a school they're leaving. */
+const highSchoolEntrySchema = sourceSchema.extend({
+  kind: z.literal("high_school"),
+  sportId: z.string().min(1, "Pick a sport."),
+  cycleYear: z.coerce
+    .number({ message: "Enter their class year." })
+    .int()
+    .min(2000, "Enter their class year.")
+    .max(2100, "Enter their class year."),
+  enteredAt: occurredAt,
+  attributes: attributesSchema.optional(),
+});
+
+/** An entry without a kind is a transfer, as every entry was before high school recruits. */
+const entrySchema = z.preprocess(
+  (value) =>
+    value && typeof value === "object" && !("kind" in value)
+      ? { ...value, kind: "transfer" }
+      : value,
+  z.discriminatedUnion("kind", [transferEntrySchema, highSchoolEntrySchema]),
+);
 
 const bioSchema = z.object({
   firstName: nameField,

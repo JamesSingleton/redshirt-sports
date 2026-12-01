@@ -24,7 +24,10 @@ import {
 
 type Sport = PortalDesk["sports"][number];
 
+export type EntryKind = "transfer" | "high_school";
+
 export interface EntryValue {
+  kind: EntryKind;
   sportId: string;
   cycleYear: string;
   origin: SchoolValue;
@@ -43,6 +46,7 @@ export function emptyEntry(
   origin: SchoolValue = EMPTY_SCHOOL,
 ): EntryValue {
   return {
+    kind: "transfer",
     sportId,
     cycleYear: String(defaultCycleYear()),
     origin,
@@ -59,7 +63,23 @@ export function emptyEntry(
 
 /** The shape `entrySchema` in `actions/portal.ts` parses. */
 export function entryPayload(entry: EntryValue) {
+  const attributes = {
+    position: entry.position || null,
+    heightIn: entry.heightIn,
+    weightLb: entry.weightLb,
+  };
+  if (entry.kind === "high_school") {
+    return {
+      kind: "high_school" as const,
+      sportId: entry.sportId,
+      cycleYear: entry.cycleYear,
+      enteredAt: localToIso(entry.enteredAt),
+      attributes,
+      ...sourcePayload(entry.source),
+    };
+  }
   return {
+    kind: "transfer" as const,
     sportId: entry.sportId,
     cycleYear: entry.cycleYear,
     origin: {
@@ -70,18 +90,21 @@ export function entryPayload(entry: EntryValue) {
     classAtEntry: entry.classAtEntry || null,
     eligibilityYears: entry.eligibilityYears,
     isGradTransfer: entry.isGradTransfer,
-    attributes: {
-      position: entry.position || null,
-      heightIn: entry.heightIn,
-      weightLb: entry.weightLb,
-    },
+    attributes,
     ...sourcePayload(entry.source),
   };
 }
 
+const KIND_OPTIONS = [
+  { value: "transfer", label: "Transfer portal" },
+  { value: "high_school", label: "High school recruit" },
+];
+
 /**
- * A player entering the portal. `lockedSport` hides the sport picker when the
- * entry is for a sport the page already chose.
+ * A recruitment opening: a player entering the transfer portal, or a high
+ * school recruit's class. `lockedSport` hides the sport picker when the entry
+ * is for a sport the page already chose; `allowHighSchool` offers the high
+ * school kind (not for a player who has already played in college).
  */
 export function EntryFields({
   value,
@@ -89,20 +112,33 @@ export function EntryFields({
   sports,
   lockedSport = false,
   lockedOrigin = false,
+  allowHighSchool = true,
 }: {
   value: EntryValue;
   onChange: (value: EntryValue) => void;
   sports: Sport[];
   lockedSport?: boolean;
   lockedOrigin?: boolean;
+  allowHighSchool?: boolean;
 }) {
   const gradId = useId();
   const set = (patch: Partial<EntryValue>) => onChange({ ...value, ...patch });
   const sportSlug = sports.find((sport) => sport.id === value.sportId)?.slug;
+  const highSchool = value.kind === "high_school";
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end gap-3">
+        {allowHighSchool ? (
+          <OptionSelect
+            label="Type"
+            value={value.kind}
+            allowNone={false}
+            className="w-52"
+            onChange={(kind) => set({ kind: kind as EntryKind })}
+            options={KIND_OPTIONS}
+          />
+        ) : null}
         {lockedSport ? null : (
           <OptionSelect
             label="Sport"
@@ -117,21 +153,22 @@ export function EntryFields({
           />
         )}
         <TextField
-          label="Cycle"
+          label={highSchool ? "Class of" : "Cycle"}
           inputMode="numeric"
           className="w-24"
           value={value.cycleYear}
           onChange={(cycleYear) => set({ cycleYear })}
         />
         <TextField
-          label="Entered"
+          label={highSchool ? "Recruiting since" : "Entered"}
           type="datetime-local"
           className="w-56"
           value={value.enteredAt}
           onChange={(enteredAt) => set({ enteredAt })}
         />
       </div>
-      <div className="flex flex-wrap items-end gap-3">
+      {/* A high school recruit leaves no college and has no college class yet. */}
+      <div className={highSchool ? "hidden" : "flex flex-wrap items-end gap-3"}>
         {lockedOrigin ? (
           <div className="flex flex-col gap-1.5">
             <Label>Leaving</Label>

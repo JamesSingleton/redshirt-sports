@@ -459,6 +459,37 @@ describe("portal admin actions", () => {
       expect((await enterPortal({ playerId: 1, entry: {} })).ok).toBe(false);
     });
 
+    it("opens a high school recruitment by class, with no school to leave", async () => {
+      const recruit = {
+        kind: "high_school",
+        sportId: "sport-football",
+        cycleYear: "2027",
+        enteredAt: "2026-10-01T17:00:00.000Z",
+        attributes: { position: "LB", heightIn: "", weightLb: "" },
+      };
+      expect((await enterPortal({ playerId: 5, entry: recruit })).ok).toBe(
+        true,
+      );
+      expect(db.openRecruitment).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          kind: "high_school",
+          playerId: 5,
+          cycleYear: 2027,
+        }),
+      );
+      expect(db.openRecruitment.mock.lastCall![0]).not.toHaveProperty("origin");
+      // A transfer still needs the school they're leaving; a recruit needs a class.
+      const calls = db.openRecruitment.mock.calls.length;
+      for (const bad of [
+        { ...recruit, cycleYear: "" },
+        { ...recruit, kind: "transfer" },
+        { ...recruit, kind: "junior_college" },
+      ]) {
+        expect((await enterPortal({ playerId: 5, entry: bad })).ok).toBe(false);
+      }
+      expect(db.openRecruitment).toHaveBeenCalledTimes(calls);
+    });
+
     it("records a move and refuses 'entered' as a move", async () => {
       const move = {
         recruitmentId: 7,
