@@ -162,11 +162,13 @@ export const POSITIONS_BY_SPORT: Record<string, readonly PlayerPosition[]> = {
     { code: "RB", label: "Running back" },
     { code: "WR", label: "Wide receiver" },
     { code: "TE", label: "Tight end" },
+    { code: "OL", label: "Offensive line" },
     { code: "OT", label: "Offensive tackle" },
     { code: "IOL", label: "Interior offensive line" },
     { code: "DL", label: "Defensive line" },
     { code: "EDGE", label: "Edge" },
     { code: "LB", label: "Linebacker" },
+    { code: "DB", label: "Defensive back" },
     { code: "CB", label: "Cornerback" },
     { code: "S", label: "Safety" },
     { code: "ATH", label: "Athlete" },
@@ -200,6 +202,34 @@ export function isValidPosition(sportSlug: string, code: string): boolean {
     POSITIONS_BY_SPORT[sportSlug]?.some((position) => position.code === code) ??
     false
   );
+}
+
+/**
+ * Codes other sources (ESPN) use for a position we name differently. Only
+ * unambiguous ones: ESPN's DE can be an edge or an interior lineman.
+ */
+const POSITION_ALIASES: Record<string, Record<string, string>> = {
+  football: {
+    G: "IOL",
+    OG: "IOL",
+    C: "IOL",
+    DT: "DL",
+    NT: "DL",
+    PK: "K",
+    FB: "RB",
+  },
+};
+
+/**
+ * A position code from another source as one of ours for the sport, or ""
+ * when we can't tell, so a form never starts with a code that won't save.
+ */
+export function normalizePosition(sportSlug: string, code: string): string {
+  const upper = code.trim().toUpperCase();
+  if (!upper) return "";
+  if (isValidPosition(sportSlug, upper)) return upper;
+  const alias = POSITION_ALIASES[sportSlug]?.[upper];
+  return alias && isValidPosition(sportSlug, alias) ? alias : "";
 }
 
 /** First player id. Keeps `/players/<name>-<id>` from starting at 1. */

@@ -1,5 +1,6 @@
 "use client";
 
+import { normalizePosition } from "@redshirt-sports/db/portal";
 import { Badge } from "@redshirt-sports/ui/components/badge";
 import { Button } from "@redshirt-sports/ui/components/button";
 import { Checkbox } from "@redshirt-sports/ui/components/checkbox";
@@ -214,7 +215,10 @@ export function NewPlayerForm({
       setEntry((current) => ({
         ...current,
         sportId: sport?.id ?? current.sportId,
-        position: keep(current.position, profile.position),
+        position: keep(
+          current.position,
+          normalizePosition(result.sportSlug, profile.position),
+        ),
         heightIn: keep(
           current.heightIn,
           profile.heightIn ? String(profile.heightIn) : "",

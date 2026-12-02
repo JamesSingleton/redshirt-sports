@@ -261,6 +261,7 @@ export function positionLabel(sportSlug: string, code: string | undefined) {
 const POSITION_PLURALS: Record<string, string> = {
   Safety: "safeties",
   "Defensive line": "defensive linemen",
+  "Offensive line": "offensive linemen",
   "Interior offensive line": "interior offensive linemen",
   Edge: "edge rushers",
 };
