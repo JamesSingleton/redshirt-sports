@@ -27,7 +27,7 @@ import {
   staffRoles,
 } from "@redshirt-sports/auth/roles";
 
-import { areasFor, requireArea, requireStaff } from "@/lib/access";
+import { areasFor, deskArea, requireArea, requireStaff } from "@/lib/access";
 
 const signedIn = (metadata: unknown) =>
   mockProtect.mockResolvedValue({
@@ -58,11 +58,20 @@ describe("staff roles", () => {
   });
 
   it("describes every role", () => {
-    expect(Object.keys(STAFF_ROLE_INFO)).toEqual(["portal", "ballots"]);
+    expect(Object.keys(STAFF_ROLE_INFO)).toEqual([
+      "portal",
+      "recruiting",
+      "ballots",
+    ]);
   });
 
   it("gives admins every area and others only theirs", () => {
-    expect([...areasFor(true, [])]).toEqual(["admin", "portal", "ballots"]);
+    expect([...areasFor(true, [])]).toEqual([
+      "admin",
+      "portal",
+      "recruiting",
+      "ballots",
+    ]);
     expect([...areasFor(false, ["portal", "ballots"])]).toEqual([
       "portal",
       "ballots",
@@ -85,9 +94,22 @@ describe("access checks", () => {
     await expect(requireArea("ballots")).rejects.toThrow("NEXT_NOT_FOUND");
   });
 
+  it("keeps recruiting and the portal apart, but shares what both desks use", async () => {
+    signedIn({ roles: ["recruiting"] });
+    await expect(requireArea("recruiting")).resolves.toMatchObject({
+      roles: ["recruiting"],
+    });
+    await expect(requireArea("portal")).rejects.toThrow("NEXT_NOT_FOUND");
+    await expect(requireArea("portal", "recruiting")).resolves.toMatchObject({
+      roles: ["recruiting"],
+    });
+    expect(deskArea("high_school")).toBe("recruiting");
+    expect(deskArea("transfer")).toBe("portal");
+  });
+
   it("lets admins in everywhere", async () => {
     signedIn({ isAdmin: true, isVoter: true });
-    for (const area of ["admin", "portal", "ballots"] as const) {
+    for (const area of ["admin", "portal", "recruiting", "ballots"] as const) {
       await expect(requireArea(area)).resolves.toMatchObject({
         isAdmin: true,
         roles: [],

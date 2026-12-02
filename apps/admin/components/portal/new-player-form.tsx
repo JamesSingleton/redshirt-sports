@@ -16,8 +16,10 @@ import {
   type PortalDesk,
   prefillFromEspn,
 } from "@/actions/portal";
+import { DESKS } from "@/components/portal/desks";
 import {
   EntryFields,
+  type EntryKind,
   type EntryValue,
   emptyEntry,
   entryPayload,
@@ -53,9 +55,12 @@ export const EMPTY_BIO: BioValue = {
 export function BioFields({
   value,
   onChange,
+  showClass = true,
 }: {
   value: BioValue;
   onChange: (value: BioValue) => void;
+  /** Off when the recruitment's "Class of" sets it, so there's one place to type it. */
+  showClass?: boolean;
 }) {
   const set = (patch: Partial<BioValue>) => onChange({ ...value, ...patch });
   return (
@@ -99,13 +104,15 @@ export function BioFields({
           value={value.highSchoolName}
           onChange={(highSchoolName) => set({ highSchoolName })}
         />
-        <TextField
-          label="HS class"
-          inputMode="numeric"
-          className="w-24"
-          value={value.hsGradYear}
-          onChange={(hsGradYear) => set({ hsGradYear })}
-        />
+        {showClass ? (
+          <TextField
+            label="HS class"
+            inputMode="numeric"
+            className="w-24"
+            value={value.hsGradYear}
+            onChange={(hsGradYear) => set({ hsGradYear })}
+          />
+        ) : null}
       </div>
     </div>
   );
@@ -144,14 +151,24 @@ function useSimilarPlayers(
   return similar;
 }
 
+/**
+ * Add a player with the recruitment that brings them here. A transfer starts
+ * from the school they're leaving (and can start from ESPN or a public
+ * submission); a recruit, from their high school class, and always opens a
+ * recruitment. Separate pages, one form.
+ */
 export function NewPlayerForm({
   sports,
   submission,
+  kind = "transfer",
 }: {
   sports: PortalDesk["sports"];
   /** A public submission to start from; marked accepted once the player is saved. */
   submission?: EntrySubmission;
+  kind?: EntryKind;
 }) {
+  const recruit = kind === "high_school";
+  const { base } = DESKS[kind];
   const router = useRouter();
   const confirmId = useId();
   const withEntryId = useId();
@@ -160,9 +177,12 @@ export function NewPlayerForm({
   );
   const [bio, setBio] = useState<BioValue>(initial?.bio ?? EMPTY_BIO);
   const [withEntry, setWithEntry] = useState(true);
-  const [entry, setEntry] = useState<EntryValue>(
-    () => initial?.entry ?? emptyEntry(sports[0]?.id ?? ""),
-  );
+  const [entry, setEntry] = useState<EntryValue>(() => ({
+    ...(initial?.entry ?? emptyEntry(sports[0]?.id ?? "")),
+    kind,
+  }));
+  // A recruit's class is typed once, as the recruitment's "Class of".
+  const hsGradYear = recruit ? entry.cycleYear : bio.hsGradYear;
   const [confirmedNew, setConfirmedNew] = useState(false);
   const [saving, startSave] = useTransition();
   const [espnLink, setEspnLink] = useState("");
@@ -220,11 +240,12 @@ export function NewPlayerForm({
       }
     });
 
+  const includeEntry = recruit || withEntry;
   const similar = useSimilarPlayers(
     `${bio.firstName} ${bio.lastName}`,
-    withEntry ? entry.sportId : "",
-    withEntry ? entry.origin.schoolId : null,
-    bio.hsGradYear,
+    includeEntry ? entry.sportId : "",
+    includeEntry && !recruit ? entry.origin.schoolId : null,
+    hsGradYear,
   );
   const likely = similar.filter((player) => player.tier === "likely");
   const needsConfirm = likely.length > 0 && !confirmedNew;
@@ -236,8 +257,8 @@ export function NewPlayerForm({
   const save = () =>
     startSave(async () => {
       const result = await createPortalPlayerAction({
-        bio,
-        entry: withEntry ? entryPayload(entry) : null,
+        bio: { ...bio, hsGradYear },
+        entry: includeEntry ? entryPayload(entry) : null,
         // Remembered so the duplicate queue doesn't flag these pairs again.
         notDuplicateOf: confirmedNew ? likely.map((player) => player.id) : [],
         submissionId: submission?.id,
@@ -248,7 +269,7 @@ export function NewPlayerForm({
         return;
       }
       toast.success(result.message);
-      router.push(`/portal/players/${result.playerId}`);
+      router.push(`${base}/players/${result.playerId}`);
     });
 
   return (
@@ -261,7 +282,8 @@ export function NewPlayerForm({
     >
       <section className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold">Player</h2>
-        <div className="flex flex-wrap items-end gap-3">
+        {/* ESPN profiles are college players': a transfer's, not a recruit's. */}
+        <div className={recruit ? "hidden" : "flex flex-wrap items-end gap-3"}>
           <TextField
             label="ESPN profile link (optional)"
             type="url"
@@ -283,7 +305,7 @@ export function NewPlayerForm({
           <p className="text-sm">
             This ESPN player is already on file:{" "}
             <Link
-              href={`/portal/players/${espn.existingPlayer.id}`}
+              href={`${base}/players/${espn.existingPlayer.id}`}
               className="font-medium underline underline-offset-4"
             >
               {espn.existingPlayer.firstName} {espn.existingPlayer.lastName} (#
@@ -291,7 +313,7 @@ export function NewPlayerForm({
             </Link>
           </p>
         ) : null}
-        <BioFields value={bio} onChange={setBio} />
+        <BioFields value={bio} onChange={setBio} showClass={!recruit} />
       </section>
 
       {similar.length > 0 ? (
@@ -308,7 +330,7 @@ export function NewPlayerForm({
                 className="flex flex-wrap items-center gap-2 text-sm"
               >
                 <Link
-                  href={`/portal/players/${player.id}`}
+                  href={`${base}/players/${player.id}`}
                   className="font-medium underline-offset-4 hover:underline"
                 >
                   {player.firstName} {player.lastName}
@@ -354,18 +376,28 @@ export function NewPlayerForm({
       ) : null}
 
       <section className="flex flex-col gap-3">
-        <div className="flex items-center gap-2">
-          <Checkbox
-            id={withEntryId}
-            checked={withEntry}
-            onCheckedChange={(checked) => setWithEntry(checked === true)}
+        {recruit ? (
+          <h2 className="text-lg font-semibold">Recruitment</h2>
+        ) : (
+          <div className="flex items-center gap-2">
+            <Checkbox
+              id={withEntryId}
+              checked={withEntry}
+              onCheckedChange={(checked) => setWithEntry(checked === true)}
+            />
+            <Label htmlFor={withEntryId} className="text-lg font-semibold">
+              Entering the portal
+            </Label>
+          </div>
+        )}
+        {includeEntry ? (
+          <EntryFields
+            value={entry}
+            onChange={setEntry}
+            sports={sports}
+            // The page picked the kind: no Type choice here.
+            allowHighSchool={false}
           />
-          <Label htmlFor={withEntryId} className="text-lg font-semibold">
-            Entering the portal
-          </Label>
-        </div>
-        {withEntry ? (
-          <EntryFields value={entry} onChange={setEntry} sports={sports} />
         ) : null}
       </section>
 
@@ -374,7 +406,7 @@ export function NewPlayerForm({
           type="submit"
           disabled={saving || needsConfirm || !!espn?.existingPlayer}
         >
-          {saving ? "Saving…" : "Save player"}
+          {saving ? "Saving…" : recruit ? "Save recruit" : "Save player"}
         </Button>
         {needsConfirm ? (
           <p className="text-muted-foreground mt-2 text-sm">

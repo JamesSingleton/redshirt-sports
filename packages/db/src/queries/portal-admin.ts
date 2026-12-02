@@ -111,6 +111,16 @@ type PortalRecruitmentSummary = Awaited<
   ReturnType<typeof recruitmentsForPlayerSports>
 >[number];
 
+/** The player has a recruitment (of this kind) in any sport. */
+function hasRecruitment(kind?: "transfer" | "high_school") {
+  return sql`exists (
+    select 1 from ${recruitmentsTable}
+    join ${playerSportsTable} on ${playerSportsTable.id} = ${recruitmentsTable.playerSportId}
+    where ${playerSportsTable.playerId} = ${playersTable.id}
+    ${kind ? sql`and ${recruitmentsTable.kind} = ${kind}` : sql``}
+  )`;
+}
+
 export interface PortalPlayerListItem {
   id: number;
   firstName: string;
@@ -130,17 +140,23 @@ export interface PortalPlayerListItem {
 /**
  * Players newest first, 50 at a time. Keyset on id: pass the last id shown as
  * `beforeId` for the next page. `ids` fetches those players instead.
+ *
+ * `kind` splits the two desks: "high_school" is players with a high school
+ * recruitment; "transfer" is players with a portal entry, plus players with no
+ * recruitment yet. A recruit who later transfers shows on both.
  */
 export async function listPortalPlayers({
   beforeId,
   pendingOnly = false,
   limit = 50,
   ids,
+  kind,
 }: {
   beforeId?: number;
   pendingOnly?: boolean;
   limit?: number;
   ids?: number[];
+  kind?: "transfer" | "high_school";
 } = {}): Promise<PortalPlayerListItem[]> {
   if (ids && ids.length === 0) return [];
   const players = await db
@@ -164,6 +180,11 @@ export async function listPortalPlayers({
         ids ? inArray(playersTable.id, ids) : undefined,
         beforeId === undefined ? undefined : lt(playersTable.id, beforeId),
         pendingOnly ? isNotNull(playersTable.pendingSince) : undefined,
+        kind === "high_school"
+          ? hasRecruitment("high_school")
+          : kind === "transfer"
+            ? sql`(${hasRecruitment("transfer")} or not ${hasRecruitment()})`
+            : undefined,
       ),
     )
     .orderBy(desc(playersTable.id))

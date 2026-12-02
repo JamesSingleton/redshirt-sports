@@ -33,7 +33,8 @@ describe("server actions check their area", () => {
     const source = readFileSync(path.join(ACTIONS, file), "utf8");
     const area = AREA_BY_FILE[file] ?? "admin";
     const unguarded = exportedFunctions(source)
-      .filter(({ body }) => !body.includes(`requireArea("${area}")`))
+      // `requireArea("portal", "recruiting")` counts: either desk may call it.
+      .filter(({ body }) => !body.includes(`requireArea("${area}"`))
       .map(({ name }) => name);
     expect(unguarded).toEqual([]);
   });
@@ -49,6 +50,7 @@ describe("pages sit behind their area's layout", () => {
   it("gates each section", () => {
     expect(layoutArea("(admin)")).toBe("admin");
     expect(layoutArea("portal")).toBe("portal");
+    expect(layoutArea("recruiting")).toBe("recruiting");
     expect(layoutArea("ballots")).toBe("ballots");
   });
 
@@ -57,6 +59,6 @@ describe("pages sit behind their area's layout", () => {
       .filter((entry) => entry.isDirectory())
       .map((entry) => entry.name)
       .sort();
-    expect(entries).toEqual(["(admin)", "ballots", "portal"]);
+    expect(entries).toEqual(["(admin)", "ballots", "portal", "recruiting"]);
   });
 });
