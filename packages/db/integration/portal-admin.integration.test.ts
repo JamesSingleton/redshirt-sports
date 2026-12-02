@@ -287,7 +287,7 @@ describe("portal admin queries", () => {
       updatePlayerSport({
         playerId: id,
         sportId: footballId,
-        attributes: { position: "C" },
+        attributes: { position: "PG" },
       }),
     ).rejects.toMatchObject({ code: "invalid_position" });
   });

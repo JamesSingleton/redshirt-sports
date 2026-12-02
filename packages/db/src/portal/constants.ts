@@ -140,6 +140,32 @@ export const PLAYER_CLASS_CODES = PLAYER_CLASSES.map(
   (playerClass) => playerClass.code,
 ) as readonly PlayerClassCode[];
 
+/** Seasons a player has been in college by the class they enter with: a JR has played three. */
+const SEASONS_BY_CLASS: Record<PlayerClassCode, number> = {
+  FR: 1,
+  "RS-FR": 2,
+  SO: 2,
+  "RS-SO": 3,
+  JR: 3,
+  "RS-JR": 4,
+  SR: 4,
+  "RS-SR": 5,
+  GR: 5,
+};
+
+/**
+ * Our best guess at a transfer's first season at the school they're leaving,
+ * when nobody typed it: a junior entering the 2027 cycle arrived for 2024.
+ * Without a class, the season before the cycle.
+ */
+export function guessOriginStartYear(
+  cycleYear: number,
+  classAtEntry: string | null | undefined,
+): number {
+  const seasons = SEASONS_BY_CLASS[classAtEntry as PlayerClassCode] ?? 1;
+  return cycleYear - seasons;
+}
+
 export function playerClassLabel(code: string): string | null {
   return (
     PLAYER_CLASSES.find((playerClass) => playerClass.code === code)?.label ??

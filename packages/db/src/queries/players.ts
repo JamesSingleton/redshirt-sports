@@ -41,7 +41,9 @@ export class PortalWriteError extends Error {
       | "film_not_found"
       | "invalid_recruiter"
       | "already_in_college"
-      | "class_mismatch",
+      | "class_mismatch"
+      | "enrollment_not_found"
+      | "invalid_years",
     message: string,
   ) {
     super(message);

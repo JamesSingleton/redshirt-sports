@@ -3,6 +3,7 @@ import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { primaryDb as db } from "../client";
 import {
   type EventSourceType,
+  guessOriginStartYear,
   isInterestEventType,
   isVisitEventType,
   type PlayerClassCode,
@@ -518,7 +519,9 @@ export async function openRecruitmentLocked(
       .values({
         playerSportId: playerSport.id,
         ...origin,
-        startYear: input.originStartYear ?? input.cycleYear - 1,
+        startYear:
+          input.originStartYear ??
+          guessOriginStartYear(input.cycleYear, input.classAtEntry),
       })
       .returning(enrollmentColumns);
   }

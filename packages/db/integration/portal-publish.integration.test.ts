@@ -10,9 +10,14 @@ import {
 import { reduceRecruitment } from "../src/portal/reduce-recruitment";
 import { createPlayer, PORTAL_PUSH_LOCK_SQL } from "../src/queries/players";
 import {
+  updateEnrollmentStartYear,
+  updateRecruitmentDetails,
+} from "../src/queries/portal-admin";
+import {
   expirePendingPortalPushes,
   getPortalPendingSummary,
   pushPortal,
+  setPlayerHidden,
 } from "../src/queries/portal-publish";
 import {
   dropStagedRecruitment,
@@ -24,10 +29,12 @@ import {
 } from "../src/queries/recruitments";
 import {
   playerAuditLogTable,
+  playerEnrollmentsTable,
   playersTable,
   portalPushesTable,
   publishedPlayersTable,
   publishedWireEventsTable,
+  recruitmentsTable,
   schoolsTable,
   sportsTable,
 } from "../src/schema";
@@ -348,6 +355,137 @@ describe("pushPortal", () => {
     expect(await publishedPlayer(player.id)).toBeUndefined();
     expect(await wireRows(player.id)).toEqual([]);
     expect(result!.tags).toContain("portal:football:2027");
+  });
+
+  it("hides a player now, without a push, and shows them again at the next", async () => {
+    const loser = await newPlayer("Jaylen", "Brooks");
+    const player = await newPlayer();
+    await enter(player.id);
+    await db
+      .update(playersTable)
+      .set({ mergedIntoId: player.id, pendingSince: new Date() })
+      .where(eq(playersTable.id, loser.id));
+    await pushPortal({ trigger: "admin" });
+    expect(await publishedPlayer(loser.id)).toBeDefined();
+
+    const { tags } = await setPlayerHidden({
+      playerId: player.id,
+      hidden: true,
+    });
+    // Gone at once: the player, their wire rows, and the duplicate's redirect.
+    expect(await publishedPlayer(player.id)).toBeUndefined();
+    expect(await publishedPlayer(loser.id)).toBeUndefined();
+    expect(await wireRows(player.id)).toEqual([]);
+    expect(tags).toEqual(
+      expect.arrayContaining([
+        "portal:players",
+        `player:${player.id}`,
+        `player:${loser.id}`,
+        "portal:football:2027",
+      ]),
+    );
+    // The site refresh rides on the push retry path.
+    const expired: string[][] = [];
+    await expirePendingPortalPushes((pushTags) => {
+      expired.push(pushTags);
+    });
+    expect(expired).toContainEqual(tags);
+
+    // A push while hidden keeps them off.
+    await pushPortal({ trigger: "admin" });
+    expect(await publishedPlayer(player.id)).toBeUndefined();
+
+    await setPlayerHidden({ playerId: player.id, hidden: false });
+    expect(await publishedPlayer(player.id)).toBeUndefined();
+    await pushPortal({ trigger: "admin" });
+    expect(await publishedPlayer(player.id)).toBeDefined();
+    expect((await publishedPlayer(loser.id))?.redirectToPlayerId).toBe(
+      player.id,
+    );
+    expect(await wireRows(player.id)).not.toEqual([]);
+  });
+
+  it("guesses a transfer's first season from their class", async () => {
+    const junior = await newPlayer();
+    await enter(junior.id, { originStartYear: undefined, classAtEntry: "JR" });
+    const typed = await newPlayer("Marcus", "Hill");
+    await enter(typed.id, { originStartYear: 2023 });
+    const years = await db
+      .select({
+        playerId: playersTable.id,
+        startYear: playerEnrollmentsTable.startYear,
+      })
+      .from(playerEnrollmentsTable)
+      .innerJoin(
+        sql`public.player_sports ps`,
+        sql`ps.id = ${playerEnrollmentsTable.playerSportId}`,
+      )
+      .innerJoin(playersTable, sql`${playersTable.id} = ps.player_id`);
+    expect(years).toEqual(
+      expect.arrayContaining([
+        { playerId: junior.id, startYear: 2024 },
+        { playerId: typed.id, startYear: 2023 },
+      ]),
+    );
+  });
+
+  it("edits an entry's details and a career's first season, as pending changes", async () => {
+    const player = await newPlayer();
+    const { recruitment } = await enter(player.id);
+    await pushPortal({ trigger: "admin" });
+
+    await updateRecruitmentDetails({
+      playerId: player.id,
+      recruitmentId: recruitment.id,
+      classAtEntry: "JR",
+      eligibilityYears: 2,
+      isGradTransfer: true,
+    });
+    const [saved] = await db
+      .select({
+        classAtEntry: recruitmentsTable.classAtEntry,
+        eligibilityYears: recruitmentsTable.eligibilityYears,
+        isGradTransfer: recruitmentsTable.isGradTransfer,
+      })
+      .from(recruitmentsTable)
+      .where(eq(recruitmentsTable.id, recruitment.id));
+    expect(saved).toEqual({
+      classAtEntry: "JR",
+      eligibilityYears: 2,
+      isGradTransfer: true,
+    });
+
+    const other = await newPlayer("Marcus", "Hill");
+    await expect(
+      updateRecruitmentDetails({
+        playerId: other.id,
+        recruitmentId: recruitment.id,
+        classAtEntry: null,
+        eligibilityYears: null,
+        isGradTransfer: false,
+      }),
+    ).rejects.toMatchObject({ code: "recruitment_not_found" });
+
+    const enrollmentId = recruitment.originEnrollmentId!;
+    await updateEnrollmentStartYear({
+      playerId: player.id,
+      enrollmentId,
+      startYear: 2024,
+    });
+    await expect(
+      updateEnrollmentStartYear({
+        playerId: other.id,
+        enrollmentId,
+        startYear: 2023,
+      }),
+    ).rejects.toMatchObject({ code: "enrollment_not_found" });
+
+    await pushPortal({ trigger: "admin" });
+    const doc = publishedPlayerDocSchema.parse(
+      (await publishedPlayer(player.id))!.doc,
+    );
+    expect(doc.sports[0]!.enrollments[0]!.startYear).toBe(2024);
+    expect(doc.sports[0]!.recruitments[0]!.isGradTransfer).toBe(true);
   });
 
   it("publishes a merged player as a redirect with no wire rows", async () => {
