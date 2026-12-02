@@ -54,6 +54,8 @@ import {
   entryPayload,
 } from "@/components/portal/entry-fields";
 import {
+  DateField,
+  DateTimeField,
   EMPTY_SCHOOL,
   EMPTY_SOURCE,
   EVENT_LABELS,
@@ -515,10 +517,8 @@ function MoveForm({
             onChange={setRecruiterName}
           />
         ) : null}
-        <TextField
+        <DateTimeField
           label="When"
-          type="datetime-local"
-          className="w-56"
           value={occurredAt}
           onChange={setOccurredAt}
         />
@@ -600,10 +600,8 @@ function StagedForm({
         </span>
       </p>
       <div className="flex flex-wrap items-end gap-3">
-        <TextField
+        <DateTimeField
           label="Entered"
-          type="datetime-local"
-          className="w-56"
           value={occurredAt}
           onChange={setOccurredAt}
         />
@@ -873,13 +871,7 @@ function FilmList({
               label: FILM_KIND_LABELS[option],
             }))}
           />
-          <TextField
-            label="Posted"
-            type="date"
-            value={postedOn}
-            onChange={setPostedOn}
-            className="w-40"
-          />
+          <DateField label="Posted" value={postedOn} onChange={setPostedOn} />
           <Button
             size="sm"
             type="submit"

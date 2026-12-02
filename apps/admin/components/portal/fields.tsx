@@ -4,6 +4,10 @@ import {
   EVENT_SOURCE_TYPES,
   POSITIONS_BY_SPORT,
 } from "@redshirt-sports/db/portal";
+import {
+  DatePicker,
+  DateTimePicker,
+} from "@redshirt-sports/ui/components/date-time-picker";
 import { Input } from "@redshirt-sports/ui/components/input";
 import { Label } from "@redshirt-sports/ui/components/label";
 import {
@@ -111,6 +115,59 @@ export function TextField({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         {...props}
+      />
+    </div>
+  );
+}
+
+/** A required day and time, as a `datetime-local` value in browser time. */
+export function DateTimeField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const id = useId();
+  return (
+    <div role="group" aria-labelledby={id} className="flex flex-col gap-1.5">
+      <span id={id} className="text-sm leading-none font-medium">
+        {label}
+      </span>
+      <DateTimePicker
+        value={value || null}
+        onChange={(next) => onChange(next ?? "")}
+        defaultTime={value.slice(11, 16) || "12:00"}
+        dateLabel={`${label} date`}
+        timeLabel={`${label} time`}
+        clearable={false}
+      />
+    </div>
+  );
+}
+
+/** An optional calendar day, "2026-11-28", or "" when not set. */
+export function DateField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const id = useId();
+  return (
+    <div role="group" aria-labelledby={id} className="flex flex-col gap-1.5">
+      <span id={id} className="text-sm leading-none font-medium">
+        {label}
+      </span>
+      <DatePicker
+        value={value || null}
+        onChange={(next) => onChange(next ?? "")}
+        label={label}
       />
     </div>
   );
