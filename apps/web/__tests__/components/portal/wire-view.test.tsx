@@ -118,6 +118,8 @@ describe("WireView", () => {
     expect(tally("Committed")).toHaveTextContent("133%");
     expect(tally("Still in portal")).toHaveTextContent("133%");
     expect(tally("Withdrawn")).toHaveTextContent("133%");
+    // Nobody has only announced, so there's no Announced tally.
+    expect(board.queryByText("Announced")).toBeNull();
 
     expect(screen.getByText("Showing 1–3 of 3")).toBeInTheDocument();
 
@@ -469,6 +471,26 @@ describe("WireView", () => {
     await waitFor(() =>
       expect(screen.getByText("Showing 126–130 of 130")).toBeInTheDocument(),
     );
+  });
+
+  it("counts announced players apart from those who entered", () => {
+    const data = wireData([
+      wireRow({
+        eventId: 2,
+        recruitmentId: 2,
+        type: "announced",
+        status: "announced",
+      }),
+      wireRow({ eventId: 1, recruitmentId: 1 }),
+    ]);
+    mockFetch(data);
+    renderWire(data);
+    const board = within(screen.getByRole("region", { name: /so far/ }));
+    const tally = (label: string) =>
+      board.getByText(label).closest("div")!.querySelector("dd");
+    expect(tally("Entered")).toHaveTextContent("1");
+    expect(tally("Still in portal")).toHaveTextContent("1100%");
+    expect(tally("Announced")).toHaveTextContent("1Not in yet");
   });
 
   it("says when no one has entered yet", () => {

@@ -184,6 +184,39 @@ describe("journey", () => {
       view: null,
       line: "In the portal since Jan 2, 2026 · no commitment reported",
     });
+    const announced = journeyStops(
+      data,
+      playerSport({
+        recruitments: [
+          recruitment({
+            status: "announced",
+            statusAt: "2026-12-01T17:00:00.000Z",
+            enteredAt: undefined,
+            destination: undefined,
+          }),
+        ],
+      }),
+    )[0]!;
+    expect(announced).toMatchObject({
+      name: "Undecided",
+      line: "Announced Dec 1, 2026 they'll enter the portal · not in yet",
+      status: "announced",
+    });
+    // No entry date on record: the status date stands in.
+    expect(
+      journeyStops(
+        data,
+        playerSport({
+          recruitments: [
+            recruitment({
+              status: "entered",
+              statusAt: "2026-01-04T17:00:00.000Z",
+              enteredAt: undefined,
+            }),
+          ],
+        }),
+      )[0]!.line,
+    ).toBe("In the portal since Jan 4, 2026 · no commitment reported");
     const unknown = journeyStops(
       { ...data, schools: {} },
       playerSport({
