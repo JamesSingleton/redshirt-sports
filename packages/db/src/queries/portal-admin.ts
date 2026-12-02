@@ -1,4 +1,14 @@
-import { and, asc, desc, eq, inArray, isNotNull, lt, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  sql,
+} from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
 import { primaryDb as db } from "../client";
@@ -226,6 +236,73 @@ export async function listPortalPlayers({
       }),
   }));
 }
+
+/**
+ * Every staged portal entry: players who announced they'll enter before the
+ * window opened. The Staged page loads them all and filters as you type, so
+ * marking one entered on opening day is a search and a click.
+ */
+export async function listStagedRecruitments({
+  limit = 1000,
+}: {
+  limit?: number;
+} = {}) {
+  const announcement = alias(recruitmentEventsTable, "announcement");
+  return db
+    .select({
+      recruitmentId: recruitmentsTable.id,
+      cycleYear: recruitmentsTable.cycleYear,
+      announcedAt: recruitmentsTable.statusAt,
+      classAtEntry: recruitmentsTable.classAtEntry,
+      isGradTransfer: recruitmentsTable.isGradTransfer,
+      originName: sql<
+        string | null
+      >`coalesce(${originSchool.name}, ${recruitmentsTable.originSchoolName})`,
+      playerId: playersTable.id,
+      firstName: playersTable.firstName,
+      lastName: playersTable.lastName,
+      suffix: playersTable.suffix,
+      sportId: playerSportsTable.sportId,
+      sportSlug: sportsTable.slug,
+      position: playerSportsTable.position,
+      sourceUrl: announcement.sourceUrl,
+    })
+    .from(recruitmentsTable)
+    .innerJoin(
+      playerSportsTable,
+      eq(playerSportsTable.id, recruitmentsTable.playerSportId),
+    )
+    .innerJoin(playersTable, eq(playersTable.id, playerSportsTable.playerId))
+    .innerJoin(sportsTable, eq(sportsTable.id, playerSportsTable.sportId))
+    .leftJoin(
+      originSchool,
+      eq(originSchool.id, recruitmentsTable.originSchoolId),
+    )
+    .leftJoin(
+      announcement,
+      and(
+        eq(announcement.recruitmentId, recruitmentsTable.id),
+        eq(announcement.type, "announced"),
+        isNull(announcement.voidedAt),
+      ),
+    )
+    .where(
+      and(
+        eq(recruitmentsTable.status, "announced"),
+        isNull(playersTable.mergedIntoId),
+      ),
+    )
+    .orderBy(
+      asc(playersTable.lastName),
+      asc(playersTable.firstName),
+      asc(recruitmentsTable.id),
+    )
+    .limit(limit);
+}
+
+export type StagedRecruitment = Awaited<
+  ReturnType<typeof listStagedRecruitments>
+>[number];
 
 /** Everything the admin player page shows, sources and voided events included. */
 export async function getPortalPlayer(playerId: number) {

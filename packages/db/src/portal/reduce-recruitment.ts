@@ -25,9 +25,10 @@ interface RecruitmentOffer extends RecruitmentSchool {
 }
 
 export interface RecruitmentState {
-  /** Null until an `entered` event exists. */
+  /** Null until an `announced` or `entered` event exists. */
   status: RecruitmentStatus | null;
   statusAt: Date | null;
+  /** Null while staged (`announced`), and for a staged player who never entered. */
   enteredAt: Date | null;
   /** Set while committed, signed, or enrolled. */
   destination: RecruitmentSchool | null;
@@ -102,6 +103,10 @@ function liveEventsInOrder<T extends RecruitmentEventInput>(
  * commit / decommit rounds, until the player enrolls somewhere or withdraws.
  * Offers, contact, and visits never change status. Throws on a sequence that cannot happen (commit
  * before entering, anything after the recruitment closed).
+ *
+ * A staged recruitment opens with `announced` instead: the player said they
+ * will enter before the window opened. Only `entered` (they're in) or
+ * `withdrew` (they changed their mind) can follow it.
  */
 export function reduceRecruitment(
   events: readonly RecruitmentEventInput[],
@@ -138,13 +143,31 @@ export function reduceRecruitment(
     if (state.closedAt) {
       fail(`Recruitment already ended as ${state.status}.`);
     }
-    if (state.status === null && event.type !== "entered") {
+    if (
+      state.status === null &&
+      event.type !== "entered" &&
+      event.type !== "announced"
+    ) {
       fail("A recruitment must start with the player entering.");
+    }
+    if (
+      state.status === "announced" &&
+      event.type !== "entered" &&
+      event.type !== "withdrew"
+    ) {
+      fail("Player has only announced. Mark them entered first.");
     }
 
     switch (event.type) {
+      case "announced":
+        if (state.status !== null) fail("Player has already announced.");
+        setStatus("announced");
+        break;
+
       case "entered":
-        if (state.status !== null) fail("Player has already entered.");
+        if (state.status !== null && state.status !== "announced") {
+          fail("Player has already entered.");
+        }
         state.enteredAt = event.occurredAt;
         setStatus("entered");
         break;

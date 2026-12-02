@@ -34,7 +34,9 @@ import { useState, useTransition } from "react";
 import {
   addPlayerExternalIdAction,
   addPlayerFilmAction,
+  dropStagedPlayer,
   enterPortal,
+  enterStagedPlayers,
   type PortalActionResult,
   type PortalPlayerPage,
   recordPortalMove,
@@ -578,6 +580,68 @@ function MoveForm({
   );
 }
 
+/** A staged entry has two ways forward: they're officially in, or they never entered. */
+function StagedForm({
+  playerId,
+  recruitment,
+}: {
+  playerId: number;
+  recruitment: Recruitment;
+}) {
+  const { pending, run } = useRunner();
+  const [occurredAt, setOccurredAt] = useState(localNow());
+  const [source, setSource] = useState<SourceValue>(EMPTY_SOURCE);
+  return (
+    <div className="flex flex-col gap-3 rounded-md border border-dashed p-3">
+      <p className="text-sm">
+        <span className="font-medium">Staged.</span>{" "}
+        <span className="text-muted-foreground">
+          Off the site, even when you push, until they&apos;re officially in.
+        </span>
+      </p>
+      <div className="flex flex-wrap items-end gap-3">
+        <TextField
+          label="Entered"
+          type="datetime-local"
+          className="w-56"
+          value={occurredAt}
+          onChange={setOccurredAt}
+        />
+      </div>
+      <SourceFields value={source} onChange={setSource} />
+      <div className="flex flex-wrap gap-2">
+        <Button
+          size="sm"
+          disabled={pending}
+          onClick={() =>
+            run(async () => {
+              const result = await enterStagedPlayers({
+                entries: [
+                  { recruitmentId: recruitment.id, ...sourcePayload(source) },
+                ],
+                occurredAt: localToIso(occurredAt),
+              });
+              return { ...result, playerId };
+            })
+          }
+        >
+          Mark entered
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={pending}
+          onClick={() =>
+            run(() => dropStagedPlayer({ recruitmentId: recruitment.id }))
+          }
+        >
+          Didn&apos;t enter
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 function RecruitmentBlock({
   playerId,
   recruitment,
@@ -586,6 +650,7 @@ function RecruitmentBlock({
   recruitment: Recruitment;
 }) {
   const open = recruitment.closedAt === null;
+  const staged = recruitment.status === "announced";
   const highSchool = recruitment.kind === "high_school";
   const offers = recruitment.events.filter(
     (event) => event.type === "offered" && event.voidedAt === null,
@@ -601,7 +666,7 @@ function RecruitmentBlock({
             ? ` → ${recruitment.destinationName}`
             : ""}
         </p>
-        <Badge variant={open ? "default" : "secondary"}>
+        <Badge variant={staged ? "outline" : open ? "default" : "secondary"}>
           {STATUS_LABELS[recruitment.status] ?? recruitment.status}
         </Badge>
         {recruitment.classAtEntry ? (
@@ -631,7 +696,11 @@ function RecruitmentBlock({
           />
         ))}
       </ol>
-      {open ? <MoveForm playerId={playerId} recruitment={recruitment} /> : null}
+      {staged ? (
+        <StagedForm playerId={playerId} recruitment={recruitment} />
+      ) : open ? (
+        <MoveForm playerId={playerId} recruitment={recruitment} />
+      ) : null}
     </div>
   );
 }

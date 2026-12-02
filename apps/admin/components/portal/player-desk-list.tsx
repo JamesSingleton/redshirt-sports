@@ -60,6 +60,9 @@ async function DeskContent({
           {/* Submissions and merging live on the portal desk. */}
           {kind === "transfer" ? (
             <>
+              <Button variant="outline" render={<Link href="/portal/staged" />}>
+                Staged
+              </Button>
               <Button
                 variant="outline"
                 render={<Link href="/portal/submissions" />}

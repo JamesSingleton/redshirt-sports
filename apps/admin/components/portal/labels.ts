@@ -3,6 +3,7 @@ import type { EventSourceType } from "@redshirt-sports/db/portal";
 // Plain module (no "use client") so server pages can read these maps too.
 
 export const EVENT_LABELS: Record<string, string> = {
+  announced: "Announced they'll enter (staged)",
   entered: "Entered the portal",
   offered: "Offer",
   contacted: "Reported contact",
@@ -17,6 +18,7 @@ export const EVENT_LABELS: Record<string, string> = {
 };
 
 export const STATUS_LABELS: Record<string, string> = {
+  announced: "Staged",
   entered: "In portal",
   committed: "Committed",
   signed: "Signed",

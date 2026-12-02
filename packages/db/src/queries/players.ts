@@ -24,6 +24,7 @@ export class PortalWriteError extends Error {
       | "invalid_position"
       | "recruitment_not_found"
       | "recruitment_open"
+      | "not_staged"
       | "mixed_recruitments"
       | "current_school_mismatch"
       | "invalid_transition"

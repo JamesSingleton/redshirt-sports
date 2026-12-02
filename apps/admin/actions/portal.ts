@@ -27,6 +27,8 @@ import {
   addPlayerFilm,
   createPortalPlayer,
   dismissDuplicate,
+  dropStagedRecruitment,
+  enterStagedRecruitment,
   expirePendingPortalPushes,
   findSimilarPlayers,
   getPlayerSubmission,
@@ -37,6 +39,7 @@ import {
   listPlayerSubmissions,
   listPortalPlayers,
   listPortalSports,
+  listStagedRecruitments,
   matchEspnIds,
   mergePlayers,
   openRecruitment,
@@ -167,6 +170,8 @@ const transferEntrySchema = sourceSchema.extend({
   eligibilityYears: optionalInt(0, 6),
   isGradTransfer: z.boolean().optional(),
   attributes: attributesSchema.optional(),
+  /** Announced, window not open yet: kept off the site until marked entered. */
+  staged: z.boolean().optional(),
 });
 
 /** A high school recruit: their class year instead of a school they're leaving. */
@@ -206,7 +211,7 @@ const playerId = z.coerce.number().int().positive();
 const moveSchema = sourceSchema
   .extend({
     recruitmentId: z.coerce.number().int().positive(),
-    type: z.enum(RECRUITMENT_EVENT_TYPES).exclude(["entered"]),
+    type: z.enum(RECRUITMENT_EVENT_TYPES).exclude(["announced", "entered"]),
     occurredAt: z.coerce.date(),
     school: schoolSchema.optional().nullable(),
     recruiterName: optionalText(80),
@@ -309,6 +314,7 @@ function refresh(id?: number) {
     revalidatePath(desk);
     if (id) revalidatePath(`${desk}/players/${id}`);
   }
+  revalidatePath("/portal/staged");
 }
 
 // ---------- Reads ----------
@@ -541,7 +547,14 @@ export async function enterPortal(input: {
       actorUserId: await actorId(),
     });
     refresh(id.data);
-    return { ok: true, message: "Entered the portal.", playerId: id.data };
+    return {
+      ok: true,
+      message:
+        entry.data.kind === "transfer" && entry.data.staged
+          ? "Staged. They stay off the site until you mark them entered."
+          : "Entered the portal.",
+      playerId: id.data,
+    };
   } catch (error) {
     return failure(error);
   }
@@ -713,6 +726,96 @@ export async function pushPortalToSite(): Promise<PortalActionResult> {
     };
   }
   return { ok: true, message: published };
+}
+
+// ---------- Staged entries ----------
+
+/** Players who announced before the window opened, for the Staged page. */
+export async function getStagedPortal() {
+  await requireArea("portal");
+  const [staged, pending] = await Promise.all([
+    listStagedRecruitments(),
+    getPortalPendingSummary(),
+  ]);
+  return { staged, pending };
+}
+
+export type StagedPortal = Awaited<ReturnType<typeof getStagedPortal>>;
+
+const enterStagedSchema = z.object({
+  /** Each player's own source: usually their "I'm in" post. */
+  entries: z
+    .array(sourceSchema.extend({ recruitmentId: positiveId }))
+    .min(1, "Pick at least one player.")
+    .max(200),
+  occurredAt,
+  /** Push to the site straight after, instead of waiting for Push to site. */
+  push: z.boolean().optional(),
+});
+
+/**
+ * Staged players are officially in. Each is its own save, so one that can't
+ * be entered (already entered from their page, say) doesn't hold up the rest.
+ */
+export async function enterStagedPlayers(
+  input: unknown,
+): Promise<PortalActionResult & { entered?: number[] }> {
+  await requireArea("portal");
+  const parsed = enterStagedSchema.safeParse(input);
+  if (!parsed.success) return invalid(parsed.error);
+  const { entries, occurredAt, push } = parsed.data;
+  const actorUserId = await actorId();
+  const entered: number[] = [];
+  const failed: string[] = [];
+  const seen = new Set<number>();
+  for (const entry of entries) {
+    if (seen.has(entry.recruitmentId)) continue;
+    seen.add(entry.recruitmentId);
+    try {
+      await enterStagedRecruitment({ ...entry, occurredAt, actorUserId });
+      entered.push(entry.recruitmentId);
+    } catch (error) {
+      failed.push(failure(error).message);
+    }
+  }
+  refresh();
+
+  const count = entered.length;
+  let message = `Entered ${count} player${count === 1 ? "" : "s"}.`;
+  if (failed.length > 0) {
+    message += ` ${failed.length} couldn't be: ${failed[0]}`;
+  }
+  if (push && count > 0) {
+    const pushed = await pushPortalToSite();
+    message += ` ${pushed.message}`;
+  } else if (count > 0) {
+    message += " Push to put them on the site.";
+  }
+  return { ok: count > 0, message, entered };
+}
+
+/** A staged player changed their mind: their entry closes without ever going public. */
+export async function dropStagedPlayer(input: {
+  recruitmentId: unknown;
+}): Promise<PortalActionResult> {
+  await requireArea("portal");
+  const recruitmentId = positiveId.safeParse(input.recruitmentId);
+  if (!recruitmentId.success) return invalid(recruitmentId.error);
+  try {
+    await dropStagedRecruitment({
+      recruitmentId: recruitmentId.data,
+      occurredAt: new Date(),
+      sourceNote: "Staged, never entered",
+      actorUserId: await actorId(),
+    });
+    refresh();
+    return {
+      ok: true,
+      message: "Removed from staged. Nothing was published.",
+    };
+  } catch (error) {
+    return failure(error);
+  }
 }
 
 // ---------- Public ids (ESPN, NCAA stats) ----------

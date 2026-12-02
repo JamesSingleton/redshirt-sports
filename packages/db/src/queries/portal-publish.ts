@@ -89,6 +89,27 @@ const pathSql = sql.raw(pathText);
 const destinationSql = sql.raw(destinationText);
 const supersededSql = sql.raw(supersededText);
 
+/**
+ * `r` = recruitments. Staged entries (announced, never entered) stay off the
+ * site: on the wire, on the player page, and in its recruitment list. A staged
+ * player who withdrew without entering has no entry date either.
+ */
+const STAGED_FREE = "r.entered_at is not null";
+
+/**
+ * `p` = players. Someone added only to be staged: no public page until they
+ * enter. A player with no recruitments at all is published as before.
+ */
+const onlyStagedSql = sql.raw(`(
+  exists (
+    select 1 from public.recruitments sr
+    join public.player_sports sps on sps.id = sr.player_sport_id
+    where sps.player_id = p.id and sr.entered_at is null)
+  and not exists (
+    select 1 from public.recruitments er
+    join public.player_sports eps on eps.id = er.player_sport_id
+    where eps.player_id = p.id and er.entered_at is not null))`);
+
 /** `p` = players. Search engines see a player once they have committed somewhere. */
 const indexableSql = sql.raw(`exists (
   select 1 from public.recruitments ir
@@ -137,7 +158,7 @@ const playerDocSql = sql.raw(`jsonb_strip_nulls(jsonb_build_object(
             ) order by e.occurred_at, e.id)
             from public.recruitment_events e
             where e.recruitment_id = r.id and e.voided_at is null
-              and e.type not in (${interestTypesText})
+              and e.type not in (${interestTypesText}, 'announced')
           ), '[]'::jsonb),
           'offers', coalesce((
             select jsonb_agg(jsonb_build_object(
@@ -159,7 +180,8 @@ const playerDocSql = sql.raw(`jsonb_strip_nulls(jsonb_build_object(
               and e.type in (${interestTypesText}) and e.type <> 'offered'
           ), '[]'::jsonb)
         ) order by r.entered_at desc, r.id desc)
-        from public.recruitments r where r.player_sport_id = ps.id
+        from public.recruitments r
+        where r.player_sport_id = ps.id and ${STAGED_FREE}
       ), '[]'::jsonb)
     ) order by sp.slug)
     from public.player_sports ps
@@ -291,7 +313,8 @@ export async function pushPortal({
             and p.merged_into_id is null
             and p.hidden_at is null
             and e.voided_at is null
-            and e.type not in (${interestTypes})
+            and e.type not in (${interestTypes}, 'announced')
+            and ${sql.raw(STAGED_FREE)}
           returning sport_id, cycle_year, kind
         )
         select distinct sp.slug, i.cycle_year, i.kind
@@ -318,6 +341,7 @@ export async function pushPortal({
              ${push.id}, now()
       from public.players p
       where ${inBatch("p.id")} and p.hidden_at is null
+        and not ${onlyStagedSql}
       on conflict (player_id) do update set
         slug = excluded.slug,
         indexable = excluded.indexable,
