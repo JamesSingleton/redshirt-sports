@@ -36,6 +36,7 @@ export async function generateMetadata({
   const { division, year, week, sport } = await params;
   const { perspective } = await getDynamicFetchOptions();
   const { weekNumber } = await requirePublishedPollWeek({
+    sport,
     division,
     year,
     week,

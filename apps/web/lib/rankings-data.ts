@@ -61,26 +61,30 @@ export {
 
 export async function getCachedYearsThatHaveVotes({
   division,
+  sport,
 }: {
   division: string;
+  sport: SportParam;
 }) {
   "use cache: remote";
   cacheTag(RANKINGS_CACHE_TAG, rankingsDivisionYearsTag(division));
   cacheLife(RANKINGS_CACHE_LIFE);
-  return getYearsThatHaveVotes({ division });
+  return getYearsThatHaveVotes({ division, sport });
 }
 
 export async function getCachedWeeksThatHaveVotes({
   year,
   division,
+  sport,
 }: {
   year: number;
   division: string;
+  sport: SportParam;
 }) {
   "use cache: remote";
   cacheTag(RANKINGS_CACHE_TAG, rankingsDivisionWeeksTag(division, year));
   cacheLife(RANKINGS_CACHE_LIFE);
-  return getWeeksThatHaveVotes({ year, division });
+  return getWeeksThatHaveVotes({ year, division, sport });
 }
 
 export async function getCachedFinalRankings({
@@ -132,15 +136,21 @@ export async function getCachedFinalRankingsForLegacyWeeksInYear({
   });
 }
 
+/**
+ * Latest published week for one sport's poll. The sport is required: poll
+ * slugs like `d2` and `d3` exist for football and both basketballs.
+ */
 export async function getCachedLatestFinalRankings({
+  sport,
   division,
 }: {
+  sport: string;
   division: string;
 }) {
   "use cache: remote";
   cacheTag(RANKINGS_CACHE_TAG, rankingsDivisionYearsTag(division));
   cacheLife(RANKINGS_CACHE_LIFE);
-  return getLatestFinalRankings({ division });
+  return getLatestFinalRankings({ division, sport });
 }
 
 /**

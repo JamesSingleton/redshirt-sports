@@ -399,9 +399,9 @@ export const pollVotersTable = pgTable(
     lockedOutAt: timestamp("locked_out_at", { withTimezone: true }),
   },
   (table) => [
+    // Also serves poll_id lookups (its leading column).
     unique().on(table.pollId, table.userId),
     index().on(table.userId),
-    index().on(table.pollId),
     index("poll_voters_active_poll_id_index")
       .on(table.pollId)
       .where(sql`${table.revokedAt} is null`),
@@ -448,9 +448,9 @@ export const ballotEntriesTable = pgTable(
     points: integer("points").notNull(),
   },
   (table) => [
+    // Both also serve ballot_id lookups (their leading column).
     unique().on(table.ballotId, table.rank),
     unique().on(table.ballotId, table.schoolId),
-    index().on(table.ballotId),
     index().on(table.schoolId),
   ],
 );
@@ -1083,6 +1083,9 @@ export const gamesTable = pgTable(
     index("games_week_id_index").on(table.weekId),
     index("games_home_school_id_index").on(table.homeSchoolId),
     index("games_away_school_id_index").on(table.awaySchoolId),
+    // The Studio's game picker: a kickoff window, newest first, stopping at
+    // the 20th name match instead of scanning every game ever ingested.
+    index("games_kickoff_at_index").on(table.kickoffAt),
   ],
 );
 

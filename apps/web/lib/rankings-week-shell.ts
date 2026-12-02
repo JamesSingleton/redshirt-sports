@@ -44,8 +44,12 @@ export async function loadRankingsWeekShell({
   const methodologyHref = rankingsMethodologyHref();
 
   const [yearsWithVotes, weeksWithVotes, sportMeta] = await Promise.all([
-    getCachedYearsThatHaveVotes({ division }),
-    getCachedWeeksThatHaveVotes({ year: yearNumber, division }),
+    getCachedYearsThatHaveVotes({ division, sport: sportParam }),
+    getCachedWeeksThatHaveVotes({
+      year: yearNumber,
+      division,
+      sport: sportParam,
+    }),
     sanityFetchPage({
       query: sportInfoBySlug,
       params: { slug: sportParam },

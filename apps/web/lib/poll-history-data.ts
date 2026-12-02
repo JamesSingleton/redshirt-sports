@@ -52,6 +52,7 @@ export async function getCachedPollHistoryForDivision({
   const weeksWithVotes = await getCachedWeeksThatHaveVotes({
     year,
     division,
+    sport,
   });
   if (!weeksWithVotes.length) {
     return null;
@@ -151,6 +152,12 @@ export async function getCachedPollHistoryForDivision({
   return { year, weeks, teams };
 }
 
-export async function getCachedPollHistoryYears(division: string) {
-  return getCachedYearsThatHaveVotes({ division });
+export async function getCachedPollHistoryYears({
+  sport,
+  division,
+}: {
+  sport: SportParam;
+  division: string;
+}) {
+  return getCachedYearsThatHaveVotes({ division, sport });
 }

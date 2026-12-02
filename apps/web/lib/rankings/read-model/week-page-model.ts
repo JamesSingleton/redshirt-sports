@@ -52,10 +52,12 @@ function resolveWeekNumber(week: string): number {
  * indexable "Week 99" title.
  */
 export async function requirePublishedPollWeek({
+  sport,
   division,
   year,
   week,
 }: {
+  sport: string;
   division: string;
   year: string;
   week: string;
@@ -65,6 +67,7 @@ export async function requirePublishedPollWeek({
   const weeksWithVotes = await getCachedWeeksThatHaveVotes({
     year: yearNumber,
     division,
+    sport: sport as SportParam,
   });
   if (!weeksWithVotes.some((entry) => entry.week === weekNumber)) {
     notFound();
@@ -96,8 +99,12 @@ export async function loadRankingsWeekPageModel({
 
   const [yearsWithVotesResult, weeksWithVotesResult] = await Promise.allSettled(
     [
-      getCachedYearsThatHaveVotes({ division }),
-      getCachedWeeksThatHaveVotes({ year: yearNumber, division }),
+      getCachedYearsThatHaveVotes({ division, sport: sportParam }),
+      getCachedWeeksThatHaveVotes({
+        year: yearNumber,
+        division,
+        sport: sportParam,
+      }),
     ],
   );
 

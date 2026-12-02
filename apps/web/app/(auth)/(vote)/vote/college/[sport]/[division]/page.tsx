@@ -6,8 +6,8 @@ import {
   getLatestVoterBallot,
   getPollBySportAndSlug,
   getSportIdBySlug,
-  getVoterBallots,
-  hasVoterVoted,
+  getVoterBallotForPollWeek,
+  hasBallotForPollWeek,
   requireVotingSeasonInfo,
   resolveWeekIdForLegacyWeek,
 } from "@redshirt-sports/db/queries";
@@ -221,33 +221,19 @@ export async function VotePageAuth({
   const { year, votingWeek } = season;
   const wantsEdit = query.edit === "1";
 
-  const pollPromise = getPollBySportAndSlug({ sportId, slug: division });
-  const hasVotedPromise = hasVoterVoted({
-    year,
-    week: votingWeek,
-    division,
-    sportId,
-    userId,
-  });
-  const weekIdPromise = pollPromise.then((poll) =>
-    poll
-      ? resolveWeekIdForLegacyWeek({
-          sportId,
-          year,
-          legacyWeek: votingWeek,
-        })
-      : null,
-  );
-  const publishedPromise = Promise.all([pollPromise, weekIdPromise]).then(
-    async ([poll, weekId]) =>
-      poll && weekId
-        ? arePollRankingsPublished({ pollId: poll.id, weekId })
-        : false,
-  );
-  const [hasVoted, published] = await Promise.all([
-    hasVotedPromise,
-    publishedPromise,
+  // The season lookup already found the voting week; resolve it only if not.
+  const [poll, weekId] = await Promise.all([
+    getPollBySportAndSlug({ sportId, slug: division }),
+    season.weekId ??
+      resolveWeekIdForLegacyWeek({ sportId, year, legacyWeek: votingWeek }),
   ]);
+  const pollWeek = poll && weekId ? { pollId: poll.id, weekId } : null;
+  const [hasVoted, published] = pollWeek
+    ? await Promise.all([
+        hasBallotForPollWeek({ ...pollWeek, userId }),
+        arePollRankingsPublished(pollWeek),
+      ])
+    : [false, false];
 
   if (hasVoted && (!wantsEdit || published)) {
     redirect(`/vote/college/${sport}/${division}/confirmation`);
@@ -274,15 +260,17 @@ export async function VotePageAuth({
     );
   }
 
-  const currentBallot = hasVoted
-    ? await getVoterBallots({
-        userId,
-        division,
-        sportId,
-        year,
-        week: votingWeek,
-      })
-    : [];
+  const currentBallot =
+    hasVoted && pollWeek
+      ? await getVoterBallotForPollWeek({
+          ...pollWeek,
+          userId,
+          division,
+          sportId,
+          year,
+          week: votingWeek,
+        })
+      : [];
   const [latestBallot, ballotEditor] = await Promise.all([
     hasVoted
       ? []

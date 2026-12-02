@@ -44,13 +44,13 @@ vi.mock("@redshirt-sports/auth/server", () => ({
 
 vi.mock("@redshirt-sports/db/queries", () => ({
   getSportIdBySlug: mockGetSportIdBySlug,
-  hasVoterVoted: mockHasVoterVoted,
+  hasBallotForPollWeek: mockHasVoterVoted,
   requireVotingSeasonInfo: mockRequireVotingSeasonInfo,
   getLatestVoterBallot: mockGetLatestVoterBallot,
   getPollBySportAndSlug: mockGetPollBySportAndSlug,
   resolveWeekIdForLegacyWeek: mockResolveWeekIdForLegacyWeek,
   arePollRankingsPublished: mockArePollRankingsPublished,
-  getVoterBallots: mockGetVoterBallots,
+  getVoterBallotForPollWeek: mockGetVoterBallots,
 }));
 
 vi.mock("@/lib/require-poll-voter", () => ({
@@ -312,6 +312,10 @@ describe("VotePageAuth", () => {
   });
 
   it("does not query rankings when the week cannot be resolved", async () => {
+    mockRequireVotingSeasonInfo.mockResolvedValue({
+      ...(await mockRequireVotingSeasonInfo()),
+      weekId: null,
+    });
     mockResolveWeekIdForLegacyWeek.mockResolvedValue(null);
     const ui = await VotePageAuth({
       sport: "football",

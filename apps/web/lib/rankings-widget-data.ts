@@ -99,7 +99,11 @@ async function loadWidgetPoll(
   }
 
   let previousRankById: Map<string, number | null> | null = null;
-  const weeksWithVotes = await getCachedWeeksThatHaveVotes({ year, division });
+  const weeksWithVotes = await getCachedWeeksThatHaveVotes({
+    year,
+    division,
+    sport,
+  });
   const previousWeek = getPreviousWeek(weeksWithVotes, week);
   if (previousWeek != null) {
     try {

@@ -90,8 +90,13 @@ describe("rankings-data", () => {
   it("publishing a poll week expires every cached read of that poll", async () => {
     mockGetSportIdBySlug.mockResolvedValue("sport-1");
     const reads = [
-      () => getCachedYearsThatHaveVotes({ division: "fcs" }),
-      () => getCachedWeeksThatHaveVotes({ year: 2026, division: "fcs" }),
+      () => getCachedYearsThatHaveVotes({ division: "fcs", sport: "football" }),
+      () =>
+        getCachedWeeksThatHaveVotes({
+          year: 2026,
+          division: "fcs",
+          sport: "football",
+        }),
       () =>
         getCachedFinalRankings({
           year: 2026,
@@ -106,7 +111,8 @@ describe("rankings-data", () => {
           sport: "football",
           legacyWeeks: [7],
         }),
-      () => getCachedLatestFinalRankings({ division: "fcs" }),
+      () =>
+        getCachedLatestFinalRankings({ sport: "football", division: "fcs" }),
       () => getCachedLatestFinalRankingsBySportSlug("football"),
       () => getCachedRankedSchoolSanityIds(),
       () =>

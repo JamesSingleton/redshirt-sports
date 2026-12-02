@@ -200,7 +200,7 @@ export async function resolvePublicRankings({
   let resolvedWeek = week;
 
   if (resolvedYear == null || resolvedWeek == null) {
-    const latest = await getCachedLatestFinalRankings({ division });
+    const latest = await getCachedLatestFinalRankings({ sport, division });
     if (!latest) {
       return { ok: false, status: 404, error: "Rankings not found" };
     }
