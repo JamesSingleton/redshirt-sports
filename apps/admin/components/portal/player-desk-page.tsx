@@ -1,4 +1,6 @@
 import { Badge } from "@redshirt-sports/ui/components/badge";
+import { Button } from "@redshirt-sports/ui/components/button";
+import { ArrowLeftIcon, PlusIcon } from "lucide-react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -41,12 +43,22 @@ async function PlayerContent({
   return (
     <div className="flex flex-col gap-6 p-6">
       <div className="flex flex-col gap-1">
-        <Link
-          href={desk.base}
-          className="text-muted-foreground text-xs font-medium tracking-[0.18em] uppercase hover:underline"
-        >
-          {desk.eyebrow}
-        </Link>
+        {/* Adding is a loop: back to the list, or straight to the next one. */}
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="-ml-2"
+            render={<Link href={desk.base} />}
+          >
+            <ArrowLeftIcon aria-hidden="true" />
+            {desk.eyebrow} · All {desk.title.toLowerCase()}
+          </Button>
+          <Button size="sm" render={<Link href={`${desk.base}/new`} />}>
+            <PlusIcon aria-hidden="true" />
+            {desk.add}
+          </Button>
+        </div>
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-3xl font-semibold tracking-tight">
             {player.firstName} {player.lastName}

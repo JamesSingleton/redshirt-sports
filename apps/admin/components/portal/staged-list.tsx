@@ -16,7 +16,11 @@ import {
   enterStagedPlayers,
   type StagedPortal,
 } from "@/actions/portal";
-import { localNow, localToIso, TextField } from "@/components/portal/fields";
+import {
+  DateTimeField,
+  localNow,
+  localToIso,
+} from "@/components/portal/fields";
 
 type Staged = StagedPortal["staged"][number];
 
@@ -121,10 +125,8 @@ export function StagedList({ staged }: { staged: Staged[] }) {
   return (
     <div className="flex flex-col gap-4">
       <div className="bg-muted/30 flex flex-wrap items-end gap-3 rounded-lg border p-3">
-        <TextField
+        <DateTimeField
           label="Entered at"
-          type="datetime-local"
-          className="w-56"
           value={occurredAt}
           onChange={setOccurredAt}
         />

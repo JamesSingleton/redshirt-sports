@@ -7,6 +7,7 @@ import { useId } from "react";
 
 import type { PortalDesk } from "@/actions/portal";
 import {
+  DateTimeField,
   defaultCycleYear,
   EMPTY_SCHOOL,
   EMPTY_SOURCE,
@@ -164,7 +165,7 @@ export function EntryFields({
           value={value.cycleYear}
           onChange={(cycleYear) => set({ cycleYear })}
         />
-        <TextField
+        <DateTimeField
           label={
             highSchool
               ? "Recruiting since"
@@ -172,8 +173,6 @@ export function EntryFields({
                 ? "Announced"
                 : "Entered"
           }
-          type="datetime-local"
-          className="w-56"
           value={value.enteredAt}
           onChange={(enteredAt) => set({ enteredAt })}
         />
