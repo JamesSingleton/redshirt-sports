@@ -15,6 +15,8 @@ import {
   pushPortal,
 } from "../src/queries/portal-publish";
 import {
+  dropStagedRecruitment,
+  enterStagedRecruitment,
   getRecruitmentEvents,
   openRecruitment,
   recordRecruitmentEvent,
@@ -391,6 +393,123 @@ describe("pushPortal", () => {
       revalidatedAt: null,
     });
     expect(push!.tags).toEqual(result!.tags);
+  });
+});
+
+describe("staged entries", () => {
+  it("publishes a staged player as announced, then entered", async () => {
+    const player = await newPlayer();
+    const { recruitment } = await enter(player.id, {
+      staged: true,
+      enteredAt: day(28, 2026),
+    });
+    expect(recruitment).toMatchObject({
+      status: "announced",
+      enteredAt: null,
+    });
+
+    await pushPortal({ trigger: "admin" });
+    const staged = publishedPlayerDocSchema.parse(
+      (await publishedPlayer(player.id))!.doc,
+    );
+    const [announced] = staged.sports[0]!.recruitments;
+    expect(announced).toMatchObject({ status: "announced" });
+    expect(announced!.enteredAt).toBeUndefined();
+    const before = await wireRows(player.id);
+    expect(before.map((row) => [row.type, row.row])).toEqual([
+      ["announced", expect.objectContaining({ status: "announced" })],
+    ]);
+    // Source fields stay private, as on every row.
+    expect(JSON.stringify(before)).not.toContain("private-source");
+
+    await enterStagedRecruitment({
+      recruitmentId: recruitment.id,
+      occurredAt: day(4),
+    });
+    await pushPortal({ trigger: "admin" });
+
+    const doc = publishedPlayerDocSchema.parse(
+      (await publishedPlayer(player.id))!.doc,
+    );
+    const [published] = doc.sports[0]!.recruitments;
+    expect(published).toMatchObject({ status: "entered" });
+    expect(new Date(published!.enteredAt!)).toEqual(day(4));
+    expect(published!.events.map((event) => event.type)).toEqual([
+      "announced",
+      "entered",
+    ]);
+    const after = await wireRows(player.id);
+    expect(after.map((row) => row.type)).toEqual(["announced", "entered"]);
+    // Every row carries the recruitment's current status.
+    expect(
+      after.every(
+        (row) => publishedWireRowSchema.parse(row.row).status === "entered",
+      ),
+    ).toBe(true);
+  });
+
+  it("lists a player's earlier moves after their staged entry", async () => {
+    const player = await newPlayer();
+    const { recruitment: first } = await enter(player.id, {
+      cycleYear: 2026,
+      enteredAt: day(2, 2026),
+    });
+    await move(first.id, "enrolled", 20, school.idaho);
+    const { recruitment: staged } = await enter(player.id, {
+      origin: { schoolId: school.idaho },
+      staged: true,
+      enteredAt: day(28, 2026),
+    });
+
+    await pushPortal({ trigger: "admin" });
+    const doc = publishedPlayerDocSchema.parse(
+      (await publishedPlayer(player.id))!.doc,
+    );
+    // Newest first, though the staged one has no entry date.
+    expect(doc.sports[0]!.recruitments.map((row) => row.id)).toEqual([
+      staged.id,
+      first.id,
+    ]);
+  });
+
+  it("a staged player who never enters shows as withdrawn", async () => {
+    const player = await newPlayer();
+    const { recruitment } = await enter(player.id, {
+      staged: true,
+      enteredAt: day(28, 2026),
+    });
+    await dropStagedRecruitment({
+      recruitmentId: recruitment.id,
+      occurredAt: day(3),
+    });
+    await pushPortal({ trigger: "admin" });
+    const rows = await wireRows(player.id);
+    expect(rows.map((row) => row.type)).toEqual(["announced", "withdrew"]);
+    expect(publishedWireRowSchema.parse(rows.at(-1)!.row).status).toBe(
+      "withdrawn",
+    );
+  });
+
+  it("only a staged entry can be marked entered", async () => {
+    const player = await newPlayer();
+    const { recruitment } = await enter(player.id);
+    await expect(
+      enterStagedRecruitment({
+        recruitmentId: recruitment.id,
+        occurredAt: day(4),
+      }),
+    ).rejects.toMatchObject({ code: "not_staged" });
+  });
+
+  it("refuses offers and commitments while a player is only staged", async () => {
+    const player = await newPlayer();
+    const { recruitment } = await enter(player.id, {
+      staged: true,
+      enteredAt: day(28, 2026),
+    });
+    await expect(
+      move(recruitment.id, "committed", 3, school.idaho),
+    ).rejects.toMatchObject({ code: "invalid_transition" });
   });
 });
 

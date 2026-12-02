@@ -364,7 +364,7 @@ async function applyState(
   sportId: string,
   state: RecruitmentState,
 ) {
-  if (!state.status || !state.statusAt || !state.enteredAt) {
+  if (!state.status || !state.statusAt) {
     throw new PortalWriteError(
       "invalid_transition",
       "A recruitment must keep its entry event.",
@@ -406,6 +406,7 @@ async function applyState(
 interface OpenRecruitmentBase extends EventSource {
   playerId: number;
   sportId: string;
+  /** When they entered; for a staged entry, when they announced. */
   enteredAt: Date;
   attributes?: PlayerSportAttributes;
   actorUserId?: string | null;
@@ -423,6 +424,11 @@ export interface OpenTransferInput extends OpenRecruitmentBase {
   classAtEntry?: PlayerClassCode | null;
   eligibilityYears?: number | null;
   isGradTransfer?: boolean;
+  /**
+   * The player announced they'll enter, but the window isn't open: the entry
+   * is staged (`announced`) and stays off the site until `enterStagedRecruitment`.
+   */
+  staged?: boolean;
 }
 
 /**
@@ -523,6 +529,7 @@ export async function openRecruitmentLocked(
     origin.schoolId,
     input.sportId,
   );
+  const opening = input.staged ? "announced" : "entered";
   const [recruitment] = await tx
     .insert(recruitmentsTable)
     .values({
@@ -538,9 +545,9 @@ export async function openRecruitmentLocked(
       classAtEntry: input.classAtEntry ?? null,
       eligibilityYears: input.eligibilityYears ?? null,
       isGradTransfer: input.isGradTransfer ?? false,
-      status: "entered",
+      status: opening,
       statusAt: input.enteredAt,
-      enteredAt: input.enteredAt,
+      enteredAt: input.staged ? null : input.enteredAt,
     })
     .returning(recruitmentColumns);
   if (!recruitment) throw new Error("Recruitment insert returned no row.");
@@ -549,7 +556,7 @@ export async function openRecruitmentLocked(
     .insert(recruitmentEventsTable)
     .values({
       recruitmentId: recruitment.id,
-      type: "entered",
+      type: opening,
       occurredAt: input.enteredAt,
       sourceType: input.sourceType ?? null,
       sourceUrl: input.sourceUrl ?? null,
@@ -563,7 +570,7 @@ export async function openRecruitmentLocked(
     playerId: input.playerId,
     entity: "recruitment_events",
     entityId: event.id,
-    action: "entered",
+    action: opening,
     after: { recruitmentId: recruitment.id, ...origin },
     actorUserId: input.actorUserId,
   });
@@ -651,7 +658,8 @@ async function openHighSchoolLocked(
 
 export interface RecordEventInput extends EventSource {
   recruitmentId: number;
-  type: Exclude<RecruitmentEventType, "entered">;
+  /** `entered` only follows a staged entry: see `enterStagedRecruitment`. */
+  type: Exclude<RecruitmentEventType, "announced">;
   occurredAt: Date;
   /** Required for offer, contact, visits, commit, decommit, sign, enroll. */
   school?: SchoolRef | null;
@@ -767,6 +775,53 @@ export async function recordRecruitmentEvent(input: RecordEventInput) {
     await lockPlayer(tx, playerId);
     return insertEventLocked(tx, playerId, input);
   });
+}
+
+export interface StagedMoveInput extends EventSource {
+  recruitmentId: number;
+  occurredAt: Date;
+  actorUserId?: string | null;
+}
+
+/** The next move on a staged entry, refused if it isn't staged any more. */
+async function resolveStaged(
+  input: StagedMoveInput,
+  type: "entered" | "withdrew",
+) {
+  const playerId = await findPlayerIdForRecruitment(input.recruitmentId);
+  if (playerId === null) {
+    throw new PortalWriteError(
+      "recruitment_not_found",
+      "Portal entry not found.",
+    );
+  }
+  return db.transaction(async (tx) => {
+    await lockPlayer(tx, playerId);
+    const [row] = await tx
+      .select({ status: recruitmentsTable.status })
+      .from(recruitmentsTable)
+      .where(eq(recruitmentsTable.id, input.recruitmentId));
+    if (row?.status !== "announced") {
+      throw new PortalWriteError(
+        "not_staged",
+        "This player isn't staged any more. They may already be entered.",
+      );
+    }
+    return insertEventLocked(tx, playerId, { ...input, type });
+  });
+}
+
+/**
+ * A staged player is officially in the portal: their `announced` recruitment
+ * becomes `entered`, and the next push puts them on the site.
+ */
+export function enterStagedRecruitment(input: StagedMoveInput) {
+  return resolveStaged(input, "entered");
+}
+
+/** A staged player changed their mind. Closed without ever being published. */
+export function dropStagedRecruitment(input: StagedMoveInput) {
+  return resolveStaged(input, "withdrew");
 }
 
 /**

@@ -376,31 +376,42 @@ function Scoreboard({
   kind: TrackerKind;
 }) {
   const copy = TRACKER_COPY[kind];
+  // Announced players aren't in the portal yet: they get their own tally
+  // and stay out of the entered total and its shares.
+  const entered = counts.all - counts.announced;
   return (
     <section
       aria-label={`${scopeLabel} so far`}
       className="flex flex-col gap-4"
     >
       <dl className="grid grid-cols-2 gap-y-4 sm:flex sm:divide-x">
-        <Tally label={copy.tallies.all} value={counts.all} />
+        <Tally label={copy.tallies.all} value={entered} />
         <Tally
           label="Committed"
           value={counts.committed}
-          note={share(counts.committed, counts.all)}
+          note={share(counts.committed, entered)}
           dot="bg-new"
         />
         <Tally
           label={copy.tallies.entered}
           value={counts.entered}
-          note={share(counts.entered, counts.all)}
+          note={share(counts.entered, entered)}
           dot="bg-up"
         />
         <Tally
           label="Withdrawn"
           value={counts.withdrawn}
-          note={share(counts.withdrawn, counts.all)}
+          note={share(counts.withdrawn, entered)}
           dot="bg-muted-foreground/60"
         />
+        {counts.announced > 0 ? (
+          <Tally
+            label="Announced"
+            value={counts.announced}
+            note="Not in yet"
+            dot="bg-amber-500"
+          />
+        ) : null}
       </dl>
     </section>
   );

@@ -180,7 +180,13 @@ describe("transfer portal pages", () => {
     expect(screen.getByTestId("wire-view")).toHaveAttribute("data-total", "2");
     expect(screen.getByTestId("wire-view")).toHaveAttribute(
       "data-counts",
-      JSON.stringify({ all: 2, entered: 0, committed: 1, withdrawn: 1 }),
+      JSON.stringify({
+        all: 2,
+        announced: 0,
+        entered: 0,
+        committed: 1,
+        withdrawn: 1,
+      }),
     );
   });
 

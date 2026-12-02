@@ -35,6 +35,43 @@ describe("reduceRecruitment", () => {
     });
   });
 
+  it("a staged player is announced, with no entry date, until they enter", () => {
+    const announced = reduceRecruitment([event("announced", 1)]);
+    expect(announced).toMatchObject({
+      status: "announced",
+      statusAt: day(1),
+      enteredAt: null,
+      closedAt: null,
+    });
+
+    const entered = reduceRecruitment([
+      event("announced", 1),
+      event("entered", 4),
+      event("committed", 6, "idaho"),
+    ]);
+    expect(entered).toMatchObject({
+      status: "committed",
+      enteredAt: day(4),
+      destination: { schoolId: "idaho", schoolName: null },
+    });
+  });
+
+  it("a staged player who never enters withdraws without an entry date", () => {
+    expect(
+      reduceRecruitment([event("announced", 1), event("withdrew", 3)]),
+    ).toMatchObject({ status: "withdrawn", enteredAt: null, closedAt: day(3) });
+  });
+
+  it("undoing the entry puts a staged player back to announced", () => {
+    const entry = event("entered", 4);
+    expect(
+      reduceRecruitment([
+        event("announced", 1),
+        { ...entry, voidedAt: day(5) },
+      ]),
+    ).toMatchObject({ status: "announced", statusAt: day(1), enteredAt: null });
+  });
+
   it("enter, commit, re-enter, commit, enroll in one window is one recruitment", () => {
     const first = event("committed", 5, "sac-state");
     const events = [
@@ -267,6 +304,19 @@ describe("reduceRecruitment", () => {
         event("enrolled", 9, "boise-state"),
         event("offered", 10, "idaho"),
       ],
+    ],
+    [
+      "an offer while only announced",
+      [event("announced", 1), event("offered", 3, "idaho")],
+    ],
+    [
+      "committing while only announced",
+      [event("announced", 1), event("committed", 3, "idaho")],
+    ],
+    ["announcing after entering", [event("entered", 2), event("announced", 3)]],
+    [
+      "entering twice after announcing",
+      [event("announced", 1), event("entered", 2), event("entered", 3)],
     ],
     [
       "the same school offering twice",

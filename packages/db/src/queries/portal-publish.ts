@@ -158,8 +158,9 @@ const playerDocSql = sql.raw(`jsonb_strip_nulls(jsonb_build_object(
             where e.recruitment_id = r.id and e.voided_at is null
               and e.type in (${interestTypesText}) and e.type <> 'offered'
           ), '[]'::jsonb)
-        ) order by r.entered_at desc, r.id desc)
-        from public.recruitments r where r.player_sport_id = ps.id
+        ) order by coalesce(r.entered_at, r.status_at) desc, r.id desc)
+        from public.recruitments r
+        where r.player_sport_id = ps.id
       ), '[]'::jsonb)
     ) order by sp.slug)
     from public.player_sports ps

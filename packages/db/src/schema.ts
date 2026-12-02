@@ -1649,7 +1649,8 @@ export const recruitmentsTable = pgTable(
     isGradTransfer: boolean("is_grad_transfer").notNull().default(false),
     status: text("status").notNull().default("entered"),
     statusAt: timestamp("status_at", { withTimezone: true }).notNull(),
-    enteredAt: timestamp("entered_at", { withTimezone: true }).notNull(),
+    /** Null while staged: announced, not yet in the portal. */
+    enteredAt: timestamp("entered_at", { withTimezone: true }),
     destinationSchoolId: text("destination_school_id").references(
       () => schoolsTable.id,
     ),
@@ -1688,6 +1689,16 @@ export const recruitmentsTable = pgTable(
       "recruitments_closed_check",
       sql`(${inList(table.status, CLOSED_RECRUITMENT_STATUSES)}) = (${table.closedAt} is not null)`,
     ),
+    // Only a staged recruitment (or a staged player who never entered and
+    // withdrew) has no entry date. The push publishes neither.
+    check(
+      "recruitments_entered_at_check",
+      sql`${table.enteredAt} is not null or ${table.status} in ('announced', 'withdrawn')`,
+    ),
+    check(
+      "recruitments_staged_transfer_check",
+      sql`${table.status} <> 'announced' or ${table.kind} = 'transfer'`,
+    ),
     check(
       "recruitments_destination_check",
       sql`${table.status} not in ('committed', 'signed', 'enrolled') or ${hasSchool(table.destinationSchoolId, table.destinationSchoolName)}`,
@@ -1705,6 +1716,10 @@ export const recruitmentsTable = pgTable(
       table.playerSportId,
       table.enteredAt,
     ),
+    // The Staged page: only staged entries, a few hundred at most.
+    index("recruitments_staged_index")
+      .on(table.playerSportId)
+      .where(sql`${table.status} = 'announced'`),
     index("recruitments_kind_cycle_year_status_at_index").on(
       table.kind,
       table.cycleYear,

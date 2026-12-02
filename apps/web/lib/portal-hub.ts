@@ -12,13 +12,18 @@ import {
 } from "@/components/portal/wire-format";
 import { getCachedPortalCycles, getCachedPortalWire } from "@/lib/portal-data";
 
-/** Moves the hub lists across all sports. */
+/** Moves the hub's wire lists across all sports. */
 const HUB_LATEST_MOVES = 10;
+
+/** Newest players each sport's tracker tab lists. */
+const HUB_SPORT_PLAYERS = 8;
 
 export interface HubSport {
   sport: string;
   cycleYear: number;
   counts: WireCounts;
+  /** The sport's most recently active players this cycle, newest first. */
+  latest: HubMove[];
 }
 
 export interface HubMove {
@@ -71,6 +76,7 @@ export async function getPortalHubData() {
     sport,
     cycleYear: wire.cycleYear,
     counts: wireCounts(filterWirePlayers(wire, EMPTY_FILTERS)),
+    latest: latestPortalMoves([{ sport, wire }], HUB_SPORT_PLAYERS),
   }));
   return { sports, moves: latestPortalMoves(wires) };
 }

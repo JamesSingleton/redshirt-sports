@@ -35,6 +35,8 @@ export interface EntryValue {
   classAtEntry: string;
   eligibilityYears: string;
   isGradTransfer: boolean;
+  /** Announced, but the window isn't open: shown as Announced until entered. */
+  staged: boolean;
   position: string;
   heightIn: string;
   weightLb: string;
@@ -54,6 +56,7 @@ export function emptyEntry(
     classAtEntry: "",
     eligibilityYears: "",
     isGradTransfer: false,
+    staged: false,
     position: "",
     heightIn: "",
     weightLb: "",
@@ -90,6 +93,7 @@ export function entryPayload(entry: EntryValue) {
     classAtEntry: entry.classAtEntry || null,
     eligibilityYears: entry.eligibilityYears,
     isGradTransfer: entry.isGradTransfer,
+    staged: entry.staged,
     attributes,
     ...sourcePayload(entry.source),
   };
@@ -122,6 +126,7 @@ export function EntryFields({
   allowHighSchool?: boolean;
 }) {
   const gradId = useId();
+  const stagedId = useId();
   const set = (patch: Partial<EntryValue>) => onChange({ ...value, ...patch });
   const sportSlug = sports.find((sport) => sport.id === value.sportId)?.slug;
   const highSchool = value.kind === "high_school";
@@ -160,13 +165,39 @@ export function EntryFields({
           onChange={(cycleYear) => set({ cycleYear })}
         />
         <TextField
-          label={highSchool ? "Recruiting since" : "Entered"}
+          label={
+            highSchool
+              ? "Recruiting since"
+              : value.staged
+                ? "Announced"
+                : "Entered"
+          }
           type="datetime-local"
           className="w-56"
           value={value.enteredAt}
           onChange={(enteredAt) => set({ enteredAt })}
         />
       </div>
+      {highSchool ? null : (
+        <div className="flex items-start gap-2">
+          <Checkbox
+            id={stagedId}
+            className="mt-0.5"
+            checked={value.staged}
+            onCheckedChange={(checked) => set({ staged: checked === true })}
+          />
+          <div className="flex flex-col gap-0.5">
+            <Label htmlFor={stagedId}>
+              Staged: announced, but the portal isn&apos;t open yet
+            </Label>
+            <p className="text-muted-foreground text-xs">
+              Shows as &ldquo;Announced&rdquo; on the tracker after a push, not
+              as entered. Mark them entered from the Staged page once
+              they&apos;re officially in.
+            </p>
+          </div>
+        </div>
+      )}
       {/* A high school recruit leaves no college and has no college class yet. */}
       <div className={highSchool ? "hidden" : "flex flex-wrap items-end gap-3"}>
         {lockedOrigin ? (

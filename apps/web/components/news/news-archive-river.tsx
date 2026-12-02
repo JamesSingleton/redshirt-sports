@@ -149,14 +149,17 @@ export function NewsArchiveRiver({
   totalPosts,
   totalPages,
   showSportLabels = false,
+  showLead: leadOnFirstPage = true,
 }: {
   posts: HomePost[];
   pageIndex: number;
   totalPosts: number;
   totalPages: number;
   showSportLabels?: boolean;
+  /** Feature the first story on page 1. Off when the page features its own. */
+  showLead?: boolean;
 }) {
-  const showLead = pageIndex === 1 && posts.length > 0;
+  const showLead = leadOnFirstPage && pageIndex === 1 && posts.length > 0;
   const lead = showLead ? posts[0] : null;
   const riverPosts = showLead ? posts.slice(1) : posts;
 

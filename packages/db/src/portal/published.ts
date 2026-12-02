@@ -10,6 +10,9 @@ import {
   VISIT_TYPES,
 } from "./constants";
 
+const publishedStatus = z.enum(RECRUITMENT_STATUSES);
+const publishedEventType = z.enum(RECRUITMENT_EVENT_TYPES);
+
 /**
  * The shape of what the push writes to `published_players.doc` and
  * `published_wire_events.row`, and what the public site reads back.
@@ -38,7 +41,7 @@ const publishedPlacementSchema = publishedSchoolSchema.extend({
 
 const publishedEventSchema = publishedSchoolSchema.extend({
   id: z.number(),
-  type: z.enum(RECRUITMENT_EVENT_TYPES),
+  type: publishedEventType,
   occurredAt: isoDate,
   /** A commitment the player later dropped. */
   superseded: z.boolean(),
@@ -64,9 +67,10 @@ const publishedRecruitmentSchema = z.object({
   id: z.number(),
   kind: z.enum(RECRUITMENT_KINDS),
   cycleYear: z.number(),
-  status: z.enum(RECRUITMENT_STATUSES),
+  status: publishedStatus,
   statusAt: isoDate,
-  enteredAt: isoDate,
+  /** Absent while the player has only announced they'll enter. */
+  enteredAt: isoDate.optional(),
   closedAt: isoDate.optional(),
   classAtEntry: z.enum(PLAYER_CLASS_CODES).optional(),
   eligibilityYears: z.number().optional(),
@@ -135,7 +139,7 @@ export const publishedRedirectDocSchema = z.object({
 export const publishedWireRowSchema = publishedSchoolSchema.extend({
   v: z.literal(1),
   eventId: z.number(),
-  type: z.enum(RECRUITMENT_EVENT_TYPES),
+  type: publishedEventType,
   occurredAt: isoDate,
   superseded: z.boolean(),
   playerId: z.number(),
@@ -153,7 +157,7 @@ export const publishedWireRowSchema = publishedSchoolSchema.extend({
   isGradTransfer: z.boolean(),
   recruitmentId: z.number(),
   /** Where the recruitment stands now, for the one-row-per-player view. */
-  status: z.enum(RECRUITMENT_STATUSES),
+  status: publishedStatus,
   origin: publishedPlacementSchema,
   /** Schools before the one they're leaving, oldest first. */
   path: z.array(publishedSchoolSchema).optional(),

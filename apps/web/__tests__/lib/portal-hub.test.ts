@@ -93,18 +93,41 @@ describe("portal hub data", () => {
     );
     const hub = await getPortalHubData();
     expect(mockWire).toHaveBeenCalledWith("football", 2026);
+    // Each sport's own newest players, for its tracker tab.
+    expect(
+      hub.sports.map(({ sport, latest }) => [
+        sport,
+        latest.every((move) => move.sport === sport),
+        latest.length,
+      ]),
+    ).toEqual([
+      ["football", true, 2],
+      ["mens-basketball", true, 2],
+    ]);
     expect(mockWire).toHaveBeenCalledWith("womens-basketball", 2027);
     // A sport with no data is left out.
-    expect(hub.sports).toEqual([
+    expect(hub.sports.map(({ latest: _latest, ...sport }) => sport)).toEqual([
       {
         sport: "football",
         cycleYear: 2026,
-        counts: { all: 2, entered: 1, committed: 1, withdrawn: 0 },
+        counts: {
+          all: 2,
+          announced: 0,
+          entered: 1,
+          committed: 1,
+          withdrawn: 0,
+        },
       },
       {
         sport: "mens-basketball",
         cycleYear: 2026,
-        counts: { all: 2, entered: 1, committed: 0, withdrawn: 1 },
+        counts: {
+          all: 2,
+          announced: 0,
+          entered: 1,
+          committed: 0,
+          withdrawn: 1,
+        },
       },
     ]);
     expect(hub.moves).toHaveLength(4);

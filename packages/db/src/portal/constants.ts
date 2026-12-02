@@ -8,6 +8,9 @@ export const RECRUITMENT_KINDS = ["transfer", "high_school"] as const;
 export type RecruitmentKind = (typeof RECRUITMENT_KINDS)[number];
 
 export const RECRUITMENT_STATUSES = [
+  // Staged: the player said they'll enter the transfer portal before the
+  // window opened. Never published; `entered` takes over once they're in.
+  "announced",
   "entered",
   "committed",
   "signed",
@@ -23,6 +26,7 @@ export const CLOSED_RECRUITMENT_STATUSES = [
 ] as const satisfies readonly RecruitmentStatus[];
 
 export const RECRUITMENT_EVENT_TYPES = [
+  "announced",
   "entered",
   "offered",
   "contacted",

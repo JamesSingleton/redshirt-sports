@@ -8,9 +8,14 @@ type Place = PublishedWireRow["origin"];
 
 // ---------- Status ----------
 
-/** The status tabs. Committed covers signed and enrolled: all have a new school. */
+/**
+ * The status tabs. Committed covers signed and enrolled: all have a new
+ * school. Announced is a player who said they'll enter before the window
+ * opened: not in the portal yet.
+ */
 export const WIRE_STATUS_TABS = [
   { value: "", label: "All" },
+  { value: "announced", label: "Announced" },
   { value: "entered", label: "Entered" },
   { value: "committed", label: "Committed" },
   { value: "withdrawn", label: "Withdrawn" },
@@ -21,12 +26,19 @@ export type WireStatusTab = (typeof WIRE_STATUS_TABS)[number]["value"];
 export function statusTab(
   status: PublishedWireRow["status"],
 ): Exclude<WireStatusTab, ""> {
-  if (status === "entered" || status === "withdrawn") return status;
+  if (
+    status === "announced" ||
+    status === "entered" ||
+    status === "withdrawn"
+  ) {
+    return status;
+  }
   return "committed";
 }
 
 /** Where a player stands now. */
 export const WIRE_STATUS_LABELS: Record<PublishedWireRow["status"], string> = {
+  announced: "Announced",
   entered: "Entered",
   committed: "Committed",
   signed: "Signed",
@@ -34,8 +46,10 @@ export const WIRE_STATUS_LABELS: Record<PublishedWireRow["status"], string> = {
   withdrawn: "Withdrawn",
 };
 
-/** Status pills: green entered, blue headed somewhere, gray withdrawn. */
+/** Status pills: amber announced, green entered, blue headed somewhere, gray withdrawn. */
 export const WIRE_STATUS_CLASSES: Record<PublishedWireRow["status"], string> = {
+  announced:
+    "border-amber-500/30 bg-amber-500/12 text-amber-700 dark:text-amber-400",
   entered: "border-up/25 bg-up/12 text-up",
   committed: "border-new/25 bg-new/12 text-new",
   signed: "border-new/25 bg-new/12 text-new",
@@ -93,12 +107,15 @@ export const TRACKER_COPY: Record<TrackerKind, TrackerCopy> = {
   },
 };
 
-/** The status tabs with a tracker's words: "Uncommitted" for recruits. */
+/**
+ * The status tabs with a tracker's words: "Uncommitted" for recruits, who
+ * have no Announced tab (only a transfer can be staged).
+ */
 export function statusTabs(kind: TrackerKind) {
   const labels = TRACKER_COPY[kind].statusLabels;
-  return WIRE_STATUS_TABS.map((tab) =>
-    tab.value ? { ...tab, label: labels[tab.value] } : tab,
-  );
+  return WIRE_STATUS_TABS.filter(
+    (tab) => kind === "transfer" || tab.value !== "announced",
+  ).map((tab) => (tab.value ? { ...tab, label: labels[tab.value] } : tab));
 }
 
 // ---------- Formatting ----------
@@ -475,6 +492,7 @@ export function byStatus(players: WirePlayer[], status: WireStatusTab) {
 
 export interface WireCounts {
   all: number;
+  announced: number;
   entered: number;
   committed: number;
   withdrawn: number;
@@ -484,6 +502,7 @@ export interface WireCounts {
 export function wireCounts(players: WirePlayer[]): WireCounts {
   const counts = {
     all: players.length,
+    announced: 0,
     entered: 0,
     committed: 0,
     withdrawn: 0,

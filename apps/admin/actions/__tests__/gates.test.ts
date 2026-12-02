@@ -42,9 +42,10 @@ describe("server actions check their area", () => {
 
 describe("pages sit behind their area's layout", () => {
   const dashboard = path.resolve(__dirname, "../../app/(dashboard)");
+  // The layout checks through `<AreaGate area="…">`, which runs `requireArea`.
   const layoutArea = (dir: string) =>
     readFileSync(path.join(dashboard, dir, "layout.tsx"), "utf8").match(
-      /requireArea\("(\w+)"\)/,
+      /<AreaGate area="(\w+)">/,
     )?.[1];
 
   it("gates each section", () => {

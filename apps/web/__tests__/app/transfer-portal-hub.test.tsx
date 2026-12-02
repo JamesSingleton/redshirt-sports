@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { ReactElement, ReactNode } from "react";
 
 import { wireData, wireRow } from "../helpers/portal-wire";
@@ -107,7 +108,26 @@ const hub = {
     {
       sport: "football",
       cycleYear: 2027,
-      counts: { all: 1234, entered: 1200, committed: 30, withdrawn: 4 },
+      counts: {
+        all: 1240,
+        announced: 6,
+        entered: 1200,
+        committed: 30,
+        withdrawn: 4,
+      },
+      latest: [
+        {
+          sport: "football",
+          wire,
+          row: wireRow({ eventId: 9, firstName: "Dee", lastName: "Fox" }),
+        },
+      ],
+    },
+    {
+      sport: "mens-basketball",
+      cycleYear: 2027,
+      counts: { all: 0, announced: 0, entered: 0, committed: 0, withdrawn: 0 },
+      latest: [],
     },
   ],
   moves: [
@@ -188,28 +208,38 @@ describe("transfer portal hub", () => {
     });
   });
 
-  it("shows each sport's tracker with this cycle's counts", async () => {
+  it("shows each sport's tracker in a tab with this cycle's counts", async () => {
     render(await content());
     expect(
       screen.getByRole("heading", { level: 1, name: "Transfer Portal" }),
     ).toBeInTheDocument();
-    const trackers = screen.getByRole("list", { name: "Trackers by sport" });
-    const card = within(trackers).getByRole("link");
-    expect(card).toHaveAttribute("href", "/college/football/transfer-portal");
-    expect(card).toHaveTextContent("2027 portal");
-    expect(card).toHaveTextContent("1,200");
-    expect(card).toHaveTextContent("Football tracker");
+    const trackers = screen.getByRole("region", { name: /Trackers/ });
+    expect(
+      within(trackers)
+        .getAllByRole("tab")
+        .map((tab) => tab.textContent),
+    ).toEqual(["Football", "Men's BB"]);
+    const panel = within(trackers).getByRole("tabpanel");
+    // Entered leaves out the six who have only announced.
+    expect(panel).toHaveTextContent("Entered1,234");
+    expect(panel).toHaveTextContent("In portal1,200");
+    expect(panel).toHaveTextContent("Plus 6 announced who aren't in yet.");
+    expect(
+      within(panel).getByRole("link", { name: "Dee Fox" }),
+    ).toHaveAttribute("href", "/players/jalen-brooks-100009");
+    expect(
+      within(panel).getByRole("link", { name: /2027 Football tracker/ }),
+    ).toHaveAttribute("href", "/college/football/transfer-portal");
   });
 
-  it("lists the latest moves, linking to each player", async () => {
+  it("lists the latest moves on the wire, linking to each player", async () => {
     render(await content());
-    const moves = screen.getByRole("region", { name: "Latest moves" });
+    const moves = screen.getByRole("region", { name: "Portal wire" });
     expect(
       within(moves).getByRole("link", { name: "Jalen Brooks" }),
     ).toHaveAttribute("href", "/players/jalen-brooks-100001");
-    expect(within(moves).getByText(/QB · Football/)).toBeInTheDocument();
-    // No position: just the sport.
-    expect(within(moves).getByText(/^Men's Basketball/)).toBeInTheDocument();
+    expect(within(moves).getAllByText("Football")).toHaveLength(3);
+    expect(within(moves).getByText("Men's Basketball")).toBeInTheDocument();
     // Read out for screen readers, where the logos say it visually.
     expect(
       within(moves).getByText(", Montana to Boise State University"),
@@ -223,6 +253,9 @@ describe("transfer portal hub", () => {
     expect(
       within(moves).getByText(", undisclosed to undecided"),
     ).toBeInTheDocument();
+    expect(
+      within(moves).getByRole("link", { name: /Every football move/ }),
+    ).toHaveAttribute("href", "/college/football/transfer-portal");
   });
 
   it("shows portal stories and describes them in JSON-LD", async () => {
@@ -233,7 +266,15 @@ describe("transfer portal hub", () => {
       perspective: "published",
       stega: false,
     });
-    expect(screen.getByTestId("river")).toHaveTextContent("Story 0|Story 1");
+    // Two stories: both featured, nothing left for the list.
+    const featured = screen.getByRole("region", { name: "Featured stories" });
+    expect(
+      within(featured).getByRole("heading", { level: 2, name: "Story 0" }),
+    ).toBeInTheDocument();
+    expect(
+      within(featured).getByRole("heading", { level: 3, name: "Story 1" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId("river")).toBeNull();
     expect(screen.queryByTestId("pagination")).toBeNull();
     const ld = JSON.parse(
       container.querySelector('script[type="application/ld+json"]')!
@@ -249,12 +290,22 @@ describe("transfer portal hub", () => {
     ).toEqual(["Home", "Transfer Portal"]);
   });
 
+  it("features three stories on page 1 and lists the rest", async () => {
+    mockFetch.mockResolvedValueOnce(stories(5));
+    render(await content());
+    expect(screen.getByTestId("river")).toHaveTextContent("Story 3|Story 4");
+  });
+
   it("pages through stories and 404s past the end", async () => {
     mockFetch.mockResolvedValueOnce(stories(12, 30));
     const { container } = render(await content("2"));
     expect(mockFetch).toHaveBeenCalledWith(
       expect.objectContaining({ params: { from: 12, to: 24 } }),
     );
+    // Later pages feature nothing: every story is in the list.
+    expect(
+      screen.queryByRole("region", { name: "Featured stories" }),
+    ).toBeNull();
     expect(screen.getByTestId("river")).toHaveAttribute("data-pages", "3");
     expect(screen.getByTestId("pagination")).toHaveAttribute(
       "data-total",
@@ -275,18 +326,132 @@ describe("transfer portal hub", () => {
     mockHub.mockResolvedValueOnce({ sports: [], moves: [] });
     mockFetch.mockResolvedValueOnce({ data: null });
     render(await content());
-    expect(screen.getByText("No portal stories yet.")).toBeInTheDocument();
+    // No stories: no story sections, the wire takes the page.
+    expect(
+      screen.queryByRole("region", { name: "Featured stories" }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("heading", { name: "Portal stories" }),
+    ).toBeNull();
     expect(
       screen.getByText("No moves reported yet this cycle."),
     ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("list", { name: "Trackers by sport" }),
-    ).toBeNull();
+    expect(screen.queryByRole("region", { name: /Trackers/ })).toBeNull();
 
     // Posts without a total: the count falls back to what came back.
-    mockFetch.mockResolvedValueOnce({ data: { posts: stories(1).data.posts } });
+    mockFetch.mockResolvedValueOnce({ data: { posts: stories(4).data.posts } });
     render(await content());
     expect(screen.getByTestId("river")).toHaveAttribute("data-pages", "1");
+  });
+
+  it("bylines stories with whatever they have, and fills each tracker tab", async () => {
+    const story = (id: number, extra: object) => ({
+      _id: `s${id}`,
+      title: `Story ${id}`,
+      slug: `story-${id}`,
+      ...extra,
+    });
+    mockFetch.mockResolvedValueOnce({
+      data: {
+        posts: [
+          story(0, {
+            excerpt: "The lead.",
+            authors: [{ name: "Pat Writer" }],
+            publishedAt: "2026-12-01T12:00:00.000Z",
+          }),
+          story(1, { authors: [{ name: "Sam Byline" }] }),
+          story(2, { publishedAt: "2026-12-01T12:00:00.000Z" }),
+        ],
+        totalPosts: 3,
+      },
+    });
+    mockHub.mockResolvedValueOnce({
+      sports: [
+        ...hub.sports,
+        {
+          sport: "lacrosse",
+          cycleYear: 2027,
+          counts: {
+            all: 1,
+            announced: 0,
+            entered: 1,
+            committed: 0,
+            withdrawn: 0,
+          },
+          latest: [
+            {
+              sport: "lacrosse",
+              wire,
+              row: wireRow({ eventId: 20, position: "A" }),
+            },
+            {
+              sport: "lacrosse",
+              wire,
+              row: wireRow({
+                eventId: 21,
+                firstName: "Wes",
+                lastName: "Back",
+                status: "withdrawn",
+              }),
+            },
+          ],
+        },
+      ],
+      moves: [
+        {
+          sport: "football",
+          wire,
+          row: wireRow({
+            eventId: 30,
+            firstName: "Max",
+            lastName: "Size",
+            position: "OT",
+            heightIn: 78,
+            weightLb: 310,
+            classAtEntry: "RS-JR",
+          }),
+        },
+      ],
+    });
+    const user = userEvent.setup();
+    render(await content());
+    expect(screen.getByText("The lead.")).toBeInTheDocument();
+    expect(screen.getByText("Sam Byline")).toBeInTheDocument();
+    const wireRegion = screen.getByRole("region", { name: "Portal wire" });
+    expect(wireRegion).toHaveTextContent("OT6'6\" / 310R-Jr");
+
+    const trackers = screen.getByRole("region", { name: /Trackers/ });
+    // A sport without a short tab name uses its own.
+    await user.click(within(trackers).getByRole("tab", { name: "lacrosse" }));
+    const lacrosse = within(trackers).getByRole("tabpanel");
+    expect(lacrosse).toHaveTextContent("A");
+    expect(
+      within(lacrosse).getByText(", returning to Montana"),
+    ).toBeInTheDocument();
+    await user.click(within(trackers).getByRole("tab", { name: "Men's BB" }));
+    const empty = within(trackers).getByRole("tabpanel");
+    expect(empty).toHaveTextContent("Nothing yet.");
+    expect(empty).not.toHaveTextContent("announced");
+  });
+
+  it("leads with the wire before any portal story is published", async () => {
+    mockFetch.mockResolvedValueOnce({ data: { posts: [], totalPosts: 0 } });
+    render(await content());
+    const wireRegion = screen.getByRole("region", { name: "Portal wire" });
+    expect(within(wireRegion).getAllByRole("listitem").length).toBeGreaterThan(
+      4,
+    );
+    expect(
+      screen.getByRole("region", { name: /Trackers/ }),
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId("river")).toBeNull();
+  });
+
+  it("features one story alone when that's all there is", async () => {
+    mockFetch.mockResolvedValueOnce(stories(1));
+    render(await content());
+    const featured = screen.getByRole("region", { name: "Featured stories" });
+    expect(within(featured).getAllByRole("article")).toHaveLength(1);
   });
 
   it("renders the skeleton", () => {

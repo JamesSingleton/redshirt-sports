@@ -96,6 +96,15 @@ describe("portal history wording", () => {
       details: ["Undergraduate transfer"],
     });
     expect(move({ isGradTransfer: true }).details[1]).toBe("Graduate transfer");
+    // A recruit with no entry date on record: the status date stands in.
+    expect(
+      move({
+        kind: "high_school",
+        status: "entered",
+        statusAt: "2026-03-01T17:00:00.000Z",
+        enteredAt: undefined,
+      }).statusLine,
+    ).toBe("Recruiting since Mar 1, 2026");
     // Committed with no school on record still reads as undecided.
     expect(move({ destination: undefined }).to).toEqual({ kind: "undecided" });
     expect(move({ status: "withdrawn" })).toMatchObject({
@@ -141,6 +150,9 @@ describe("player SEO", () => {
       );
     expect(with_({ status: "entered" })).toBe(
       "Jalen Brooks, entered the 2026 transfer portal from Montana. Full portal history, offers, and college career.",
+    );
+    expect(with_({ status: "announced" })).toContain(
+      "announced they'll enter the 2026 transfer portal from Montana",
     );
     expect(with_({ status: "withdrawn" })).toContain(
       "withdrew from the 2026 transfer portal and returned to Montana",
