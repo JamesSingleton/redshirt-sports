@@ -2,32 +2,61 @@ import { describe, expect, it } from "vitest";
 
 import { isValidPosition, normalizePosition } from "./constants";
 
-describe("football positions", () => {
-  it("allows a whole unit: OL and DB", () => {
-    expect(isValidPosition("football", "OL")).toBe(true);
-    expect(isValidPosition("football", "DB")).toBe(true);
+describe("positions", () => {
+  it("allows every football code ESPN uses", () => {
+    for (const code of [
+      "QB",
+      "RB",
+      "FB",
+      "WR",
+      "TE",
+      "OL",
+      "OT",
+      "G",
+      "C",
+      "DL",
+      "DE",
+      "DT",
+      "NT",
+      "LB",
+      "OLB",
+      "ILB",
+      "MLB",
+      "DB",
+      "CB",
+      "S",
+      "ATH",
+      "K",
+      "P",
+      "LS",
+    ]) {
+      expect(isValidPosition("football", code), code).toBe(true);
+    }
+  });
+
+  it("allows ESPN's basketball G, F and C", () => {
+    for (const code of ["G", "F", "C"]) {
+      expect(isValidPosition("mens-basketball", code), code).toBe(true);
+      expect(isValidPosition("womens-basketball", code), code).toBe(true);
+    }
   });
 });
 
 describe("normalizePosition", () => {
   it("keeps a code we have", () => {
     expect(normalizePosition("football", "OL")).toBe("OL");
-    expect(normalizePosition("football", "qb")).toBe("QB");
+    expect(normalizePosition("football", "de")).toBe("DE");
   });
 
-  it("maps ESPN codes we name differently", () => {
-    expect(normalizePosition("football", "G")).toBe("IOL");
-    expect(normalizePosition("football", "C")).toBe("IOL");
-    expect(normalizePosition("football", "DT")).toBe("DL");
+  it("maps another spelling of a position we have", () => {
     expect(normalizePosition("football", "PK")).toBe("K");
-    expect(normalizePosition("football", "FB")).toBe("RB");
+    expect(normalizePosition("football", "OG")).toBe("G");
+    expect(normalizePosition("football", "SAF")).toBe("S");
   });
 
   it("leaves a code it can't place blank", () => {
-    expect(normalizePosition("football", "DE")).toBe("");
+    expect(normalizePosition("football", "XYZ")).toBe("");
     expect(normalizePosition("football", "")).toBe("");
-    // C is a basketball position; the football alias doesn't apply.
-    expect(normalizePosition("mens-basketball", "C")).toBe("C");
-    expect(normalizePosition("mens-basketball", "G")).toBe("");
+    expect(normalizePosition("mens-basketball", "QB")).toBe("");
   });
 });
