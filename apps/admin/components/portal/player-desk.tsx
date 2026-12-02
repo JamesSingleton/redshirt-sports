@@ -8,10 +8,10 @@ import {
   isInterestEventType,
   isVisitEventType,
   MAX_FILM_PER_SPORT,
+  PLAYER_CLASSES,
   PLAYER_ID_PROVIDER_LABELS,
   PLAYER_ID_PROVIDERS,
   type PlayerIdProvider,
-  playerClassLabel,
   SCHOOL_EVENT_TYPES,
   VISIT_TYPE_LABELS,
   VISIT_TYPES,
@@ -26,10 +26,12 @@ import {
   CardHeader,
   CardTitle,
 } from "@redshirt-sports/ui/components/card";
+import { Checkbox } from "@redshirt-sports/ui/components/checkbox";
 import { Input } from "@redshirt-sports/ui/components/input";
+import { Label } from "@redshirt-sports/ui/components/label";
 import { toast } from "@redshirt-sports/ui/components/toast";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { type ReactNode, useId, useState, useTransition } from "react";
 
 import {
   addPlayerExternalIdAction,
@@ -43,8 +45,11 @@ import {
   recordPortalMoves,
   removePlayerExternalIdAction,
   removePlayerFilmAction,
+  saveEnrollmentStartYear,
   savePlayerBio,
   savePlayerSport,
+  saveRecruitmentDetails,
+  setPlayerHiddenAction,
   voidPortalMove,
 } from "@/actions/portal";
 import {
@@ -79,6 +84,7 @@ type PlayerSport = Player["sports"][number];
 type Recruitment = PlayerSport["recruitments"][number];
 type Event = Recruitment["events"][number];
 type Film = PlayerSport["film"][number];
+type Enrollment = PlayerSport["enrollments"][number];
 
 const MOVE_TYPES = [
   "offered",
@@ -594,9 +600,10 @@ function StagedForm({
   return (
     <div className="flex flex-col gap-3 rounded-md border border-dashed p-3">
       <p className="text-sm">
-        <span className="font-medium">Staged.</span>{" "}
+        <span className="font-medium">Announced, not in the portal yet.</span>{" "}
         <span className="text-muted-foreground">
-          Off the site, even when you push, until they&apos;re officially in.
+          Shows on the site as Announced after a push. Mark them entered once
+          they&apos;re officially in.
         </span>
       </p>
       <div className="flex flex-wrap items-end gap-3">
@@ -640,6 +647,80 @@ function StagedForm({
   );
 }
 
+/** Facts about a transfer at entry, editable after it's saved. */
+function EntryDetailsForm({
+  playerId,
+  recruitment,
+}: {
+  playerId: number;
+  recruitment: Recruitment;
+}) {
+  const { pending, run } = useRunner();
+  const gradId = useId();
+  const saved = {
+    classAtEntry: recruitment.classAtEntry ?? "",
+    eligibilityYears: asText(recruitment.eligibilityYears),
+    isGradTransfer: recruitment.isGradTransfer,
+  };
+  const [details, setDetails] = useState(saved);
+  const changed =
+    details.classAtEntry !== saved.classAtEntry ||
+    details.eligibilityYears !== saved.eligibilityYears ||
+    details.isGradTransfer !== saved.isGradTransfer;
+  return (
+    <form
+      className="flex flex-wrap items-end gap-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        run(() =>
+          saveRecruitmentDetails({
+            playerId,
+            details: { recruitmentId: recruitment.id, ...details },
+          }),
+        );
+      }}
+    >
+      <OptionSelect
+        label="Class"
+        value={details.classAtEntry}
+        onChange={(classAtEntry) => setDetails({ ...details, classAtEntry })}
+        options={PLAYER_CLASSES.map((item) => ({
+          value: item.code,
+          label: `${item.code} · ${item.label}`,
+        }))}
+      />
+      <TextField
+        label="Years left"
+        inputMode="numeric"
+        className="w-24"
+        maxLength={1}
+        value={details.eligibilityYears}
+        onChange={(eligibilityYears) =>
+          setDetails({ ...details, eligibilityYears })
+        }
+      />
+      <div className="flex items-center gap-2 pb-2">
+        <Checkbox
+          id={gradId}
+          checked={details.isGradTransfer}
+          onCheckedChange={(checked) =>
+            setDetails({ ...details, isGradTransfer: checked === true })
+          }
+        />
+        <Label htmlFor={gradId}>Grad transfer</Label>
+      </div>
+      <Button
+        size="sm"
+        variant="outline"
+        type="submit"
+        disabled={pending || !changed}
+      >
+        Save details
+      </Button>
+    </form>
+  );
+}
+
 function RecruitmentBlock({
   playerId,
   recruitment,
@@ -654,12 +735,12 @@ function RecruitmentBlock({
     (event) => event.type === "offered" && event.voidedAt === null,
   );
   return (
-    <div className="flex flex-col gap-3 rounded-md border p-3">
+    <div className="flex flex-col gap-4 rounded-lg border p-4">
       <div className="flex flex-wrap items-center gap-2">
         <p className="font-medium">
           {highSchool
-            ? `Class of ${recruitment.cycleYear}: high school recruit`
-            : `${recruitment.cycleYear}: ${recruitment.originName ?? "Unknown school"}`}
+            ? `Class of ${recruitment.cycleYear}`
+            : `${recruitment.cycleYear} cycle · from ${recruitment.originName ?? "unknown school"}`}
           {recruitment.destinationName
             ? ` → ${recruitment.destinationName}`
             : ""}
@@ -667,33 +748,33 @@ function RecruitmentBlock({
         <Badge variant={staged ? "outline" : open ? "default" : "secondary"}>
           {STATUS_LABELS[recruitment.status] ?? recruitment.status}
         </Badge>
-        {recruitment.classAtEntry ? (
-          <Badge
-            variant="outline"
-            title={playerClassLabel(recruitment.classAtEntry) ?? ""}
-          >
-            {recruitment.classAtEntry}
-          </Badge>
-        ) : null}
-        {recruitment.isGradTransfer ? (
-          <Badge variant="outline">Grad transfer</Badge>
-        ) : null}
         {offers.length > 0 ? (
           <span className="text-muted-foreground text-xs">
             {offers.length} offer{offers.length === 1 ? "" : "s"}
           </span>
         ) : null}
       </div>
-      <ol className="flex flex-col gap-1">
-        {recruitment.events.map((event) => (
-          <EventRow
-            key={event.id}
-            playerId={playerId}
-            event={event}
-            highSchool={highSchool}
-          />
-        ))}
-      </ol>
+
+      {highSchool ? null : (
+        <EntryDetailsForm playerId={playerId} recruitment={recruitment} />
+      )}
+
+      <div className="flex flex-col gap-2">
+        <p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
+          History
+        </p>
+        <ol className="flex flex-col gap-1">
+          {recruitment.events.map((event) => (
+            <EventRow
+              key={event.id}
+              playerId={playerId}
+              event={event}
+              highSchool={highSchool}
+            />
+          ))}
+        </ol>
+      </div>
+
       {staged ? (
         <StagedForm playerId={playerId} recruitment={recruitment} />
       ) : open ? (
@@ -779,13 +860,6 @@ function FilmList({
 
   return (
     <div className="flex flex-col gap-3">
-      <div>
-        <p className="text-sm font-medium">Film</p>
-        <p className="text-muted-foreground text-xs">
-          Hudl, YouTube, X, Instagram, MaxPreps, or Vimeo. The site links out to
-          them. Up to {MAX_FILM_PER_SPORT}.
-        </p>
-      </div>
       {sport.film.length > 0 ? (
         <ul className="flex flex-col divide-y rounded-md border text-sm">
           {sport.film.map((film: Film) => (
@@ -885,6 +959,76 @@ function FilmList({
   );
 }
 
+/** One labeled part of a sport card. */
+function Section({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="flex flex-col gap-3 border-t pt-5 first:border-t-0 first:pt-0">
+      <div>
+        <h3 className="text-sm font-semibold">{title}</h3>
+        {description ? (
+          <p className="text-muted-foreground text-xs">{description}</p>
+        ) : null}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function CareerRow({
+  playerId,
+  enrollment,
+}: {
+  playerId: number;
+  enrollment: Enrollment;
+}) {
+  const { pending, run } = useRunner();
+  const [startYear, setStartYear] = useState(String(enrollment.startYear));
+  const changed = startYear !== String(enrollment.startYear);
+  return (
+    <li className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
+      <span className="min-w-40 font-medium">{enrollment.schoolName}</span>
+      <Input
+        aria-label={`First season at ${enrollment.schoolName}`}
+        inputMode="numeric"
+        maxLength={4}
+        className="h-8 w-20"
+        value={startYear}
+        onChange={(event) => setStartYear(event.target.value)}
+      />
+      <span className="text-muted-foreground">
+        – {enrollment.endYear ?? "now"}
+      </span>
+      {changed ? (
+        <Button
+          size="sm"
+          variant="outline"
+          className="h-8"
+          disabled={pending}
+          onClick={() =>
+            run(() =>
+              saveEnrollmentStartYear({
+                playerId,
+                enrollmentId: enrollment.id,
+                startYear,
+              }),
+            )
+          }
+        >
+          Save
+        </Button>
+      ) : null}
+    </li>
+  );
+}
+
 function SportCard({
   player,
   sport,
@@ -902,6 +1046,9 @@ function SportCard({
   const [jerseyNumber, setJerseyNumber] = useState(asText(sport.jerseyNumber));
   const current = sport.enrollments.find((row) => row.endYear === null);
   const hasOpen = sport.recruitments.some((row) => row.closedAt === null);
+  const highSchoolOnly =
+    sport.enrollments.length === 0 &&
+    sport.recruitments.every((row) => row.kind === "high_school");
 
   return (
     <Card>
@@ -914,41 +1061,11 @@ function SportCard({
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-5">
-        <div className="flex flex-wrap items-end gap-3">
-          <OptionSelect
-            label="Position"
-            value={position}
-            onChange={setPosition}
-            options={positionOptions(sport.sportSlug)}
-            className="w-56"
-          />
-          <TextField
-            label="Height (in)"
-            inputMode="numeric"
-            className="w-24"
-            value={heightIn}
-            onChange={setHeightIn}
-          />
-          <TextField
-            label="Weight (lb)"
-            inputMode="numeric"
-            className="w-24"
-            value={weightLb}
-            onChange={setWeightLb}
-          />
-          <TextField
-            label="Number"
-            inputMode="numeric"
-            className="w-20"
-            maxLength={2}
-            value={jerseyNumber}
-            onChange={setJerseyNumber}
-          />
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={pending}
-            onClick={() =>
+        <Section title="Player info">
+          <form
+            className="flex flex-wrap items-end gap-3"
+            onSubmit={(event) => {
+              event.preventDefault();
               run(() =>
                 savePlayerSport({
                   playerId: player.id,
@@ -960,67 +1077,193 @@ function SportCard({
                     jerseyNumber,
                   },
                 }),
-              )
-            }
+              );
+            }}
           >
-            Save
-          </Button>
-        </div>
-
-        <FilmList playerId={player.id} sport={sport} />
-
-        {sport.recruitments.map((recruitment) => (
-          <RecruitmentBlock
-            key={recruitment.id}
-            playerId={player.id}
-            recruitment={recruitment}
-          />
-        ))}
-
-        {hasOpen ? null : entering ? (
-          <EnterPortalForm
-            playerId={player.id}
-            sports={sports}
-            sportId={sport.sportId}
-            lockSport
-            origin={
-              current
-                ? {
-                    schoolId: current.schoolId,
-                    schoolName: current.schoolId ? null : current.schoolName,
-                    label: current.schoolName,
-                  }
-                : null
-            }
-            allowHighSchool={sport.enrollments.length === 0}
-            onDone={() => setEntering(false)}
-          />
-        ) : (
-          <div>
+            <OptionSelect
+              label="Position"
+              value={position}
+              onChange={setPosition}
+              options={positionOptions(sport.sportSlug)}
+              className="w-56"
+            />
+            <TextField
+              label="Height (in)"
+              inputMode="numeric"
+              className="w-24"
+              value={heightIn}
+              onChange={setHeightIn}
+            />
+            <TextField
+              label="Weight (lb)"
+              inputMode="numeric"
+              className="w-24"
+              value={weightLb}
+              onChange={setWeightLb}
+            />
+            <TextField
+              label="Number"
+              inputMode="numeric"
+              className="w-20"
+              maxLength={2}
+              value={jerseyNumber}
+              onChange={setJerseyNumber}
+            />
             <Button
               size="sm"
               variant="outline"
-              onClick={() => setEntering(true)}
+              type="submit"
+              disabled={pending}
             >
-              {sport.enrollments.length === 0
-                ? "Open a recruitment"
-                : "Entered the portal again"}
+              Save info
             </Button>
-          </div>
-        )}
+          </form>
+        </Section>
+
+        <Section
+          title={highSchoolOnly ? "Recruitment" : "Portal entries"}
+          description={
+            sport.recruitments.length === 0
+              ? undefined
+              : "Newest first. Record each move as it happens; undo a mistake instead of deleting it."
+          }
+        >
+          {sport.recruitments.map((recruitment) => (
+            <RecruitmentBlock
+              key={recruitment.id}
+              playerId={player.id}
+              recruitment={recruitment}
+            />
+          ))}
+          {hasOpen ? null : entering ? (
+            <EnterPortalForm
+              playerId={player.id}
+              sports={sports}
+              sportId={sport.sportId}
+              lockSport
+              origin={
+                current
+                  ? {
+                      schoolId: current.schoolId,
+                      schoolName: current.schoolId ? null : current.schoolName,
+                      label: current.schoolName,
+                    }
+                  : null
+              }
+              allowHighSchool={sport.enrollments.length === 0}
+              onDone={() => setEntering(false)}
+            />
+          ) : (
+            <div>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setEntering(true)}
+              >
+                {sport.enrollments.length === 0
+                  ? "Open a recruitment"
+                  : "Entered the portal again"}
+              </Button>
+            </div>
+          )}
+        </Section>
 
         {sport.enrollments.length > 0 ? (
-          <div className="flex flex-col gap-1">
-            <p className="text-sm font-medium">Career</p>
-            <ul className="text-muted-foreground text-sm">
-              {sport.enrollments.map((row) => (
-                <li key={row.id}>
-                  {row.schoolName}, {row.startYear}–{row.endYear ?? "now"}
-                </li>
+          <Section
+            title="Career"
+            description="Schools they've played for. Fix a first season if it's wrong; the site shows these years."
+          >
+            <ul className="flex flex-col divide-y rounded-md border">
+              {sport.enrollments.map((enrollment) => (
+                <CareerRow
+                  key={enrollment.id}
+                  playerId={player.id}
+                  enrollment={enrollment}
+                />
               ))}
             </ul>
-          </div>
+          </Section>
         ) : null}
+
+        <Section
+          title="Film"
+          description={`Hudl, YouTube, X, Instagram, MaxPreps, or Vimeo. The site links out to them. Up to ${MAX_FILM_PER_SPORT}.`}
+        >
+          <FilmList playerId={player.id} sport={sport} />
+        </Section>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** Off the site on request, or back on it. */
+function VisibilityCard({ player }: { player: Player }) {
+  const { pending, run } = useRunner();
+  const [confirming, setConfirming] = useState(false);
+  const hidden = player.hiddenAt !== null;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Visibility</CardTitle>
+        <CardDescription>
+          {hidden
+            ? `Hidden from the site since ${formatDate(player.hiddenAt!)}. Everything here is kept.`
+            : "For a player or parent who asks to be taken off the site. Hiding is immediate and keeps everything here, so you can show them again later."}
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        {hidden ? (
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={pending}
+            onClick={() =>
+              run(() =>
+                setPlayerHiddenAction({ playerId: player.id, hidden: false }),
+              )
+            }
+          >
+            Show on site
+          </Button>
+        ) : confirming ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-sm">
+              Take {player.firstName} {player.lastName} off the site now?
+            </p>
+            <Button
+              size="sm"
+              variant="destructive"
+              disabled={pending}
+              onClick={() =>
+                run(
+                  () =>
+                    setPlayerHiddenAction({
+                      playerId: player.id,
+                      hidden: true,
+                    }),
+                  () => setConfirming(false),
+                )
+              }
+            >
+              Hide now
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setConfirming(false)}
+            >
+              Cancel
+            </Button>
+          </div>
+        ) : (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setConfirming(true)}
+          >
+            Hide from site
+          </Button>
+        )}
       </CardContent>
     </Card>
   );
@@ -1073,6 +1316,7 @@ export function PlayerDesk({ page }: { page: PortalPlayerPage }) {
           </div>
         )
       ) : null}
+      <VisibilityCard player={player} />
     </div>
   );
 }

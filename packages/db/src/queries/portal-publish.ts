@@ -16,7 +16,13 @@ import {
   playersTable,
   portalPushesTable,
 } from "../schema";
-import { PORTAL_PUSH_LOCK_SQL } from "./players";
+import {
+  lockPlayer,
+  markPlayerPending,
+  PORTAL_PUSH_LOCK_SQL,
+  requireActivePlayer,
+  writePlayerAudit,
+} from "./players";
 
 /*
  * "Push to site": copy every player with unpublished changes into the
@@ -356,6 +362,89 @@ export async function pushPortal({
       .where(eq(portalPushesTable.id, push.id));
 
     return { pushId: push.id, playerCount, tags };
+  });
+}
+
+/**
+ * Hide a player from the site (a player or parent asked), or show them again.
+ *
+ * Hiding takes effect now, without a push: their published rows, and the
+ * redirects from duplicates merged into them, are deleted in the same
+ * transaction, and a push row carries the cache tags so
+ * `expirePendingPortalPushes` refreshes the site. Showing them again marks
+ * them pending: they're back on the site at the next push.
+ */
+export async function setPlayerHidden(input: {
+  playerId: number;
+  hidden: boolean;
+  actorUserId?: string | null;
+}): Promise<{ tags: string[] }> {
+  return db.transaction(async (tx) => {
+    await lockPlayer(tx, input.playerId);
+    await requireActivePlayer(tx, input.playerId);
+    const [row] = await tx
+      .update(playersTable)
+      .set({
+        hiddenAt: input.hidden
+          ? sql`coalesce(${playersTable.hiddenAt}, now())`
+          : null,
+      })
+      .where(eq(playersTable.id, input.playerId))
+      .returning({ id: playersTable.id });
+    if (!row) throw new Error("Player update returned no row.");
+    await writePlayerAudit(tx, {
+      playerId: input.playerId,
+      entity: "players",
+      entityId: input.playerId,
+      action: input.hidden ? "hide" : "unhide",
+      actorUserId: input.actorUserId,
+    });
+    await markPlayerPending(tx, input.playerId);
+
+    if (!input.hidden) {
+      // Their merged duplicates' redirects come back with them.
+      await tx
+        .update(playersTable)
+        .set({
+          pendingSince: sql`coalesce(${playersTable.pendingSince}, now())`,
+        })
+        .where(eq(playersTable.mergedIntoId, input.playerId));
+      return { tags: [] };
+    }
+
+    const wireTags = await sportCycleTags(
+      tx,
+      sql`
+        select distinct sp.slug, w.cycle_year, w.kind
+        from public.published_wire_events w
+        join public.sports sp on sp.id = w.sport_id
+        where w.player_id = ${input.playerId}
+      `,
+    );
+    const removed = await tx.execute<{ player_id: number }>(sql`
+      delete from public.published_players
+      where player_id = ${input.playerId}
+         or redirect_to_player_id = ${input.playerId}
+      returning player_id
+    `);
+    await tx.execute(
+      sql`delete from public.published_wire_events where player_id = ${input.playerId}`,
+    );
+    const tags = [
+      ...new Set([
+        PLAYER_INDEX_TAG,
+        playerTag(input.playerId),
+        ...removed.map((r) => playerTag(Number(r.player_id))),
+        ...wireTags,
+      ]),
+    ];
+    await tx.insert(portalPushesTable).values({
+      actorUserId: input.actorUserId ?? null,
+      trigger: "admin",
+      playerCount: 0,
+      tags,
+    });
+    return { tags };
   });
 }
 

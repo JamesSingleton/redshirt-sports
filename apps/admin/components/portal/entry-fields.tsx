@@ -1,6 +1,9 @@
 "use client";
 
-import { PLAYER_CLASSES } from "@redshirt-sports/db/portal";
+import {
+  guessOriginStartYear,
+  PLAYER_CLASSES,
+} from "@redshirt-sports/db/portal";
 import { Checkbox } from "@redshirt-sports/ui/components/checkbox";
 import { Label } from "@redshirt-sports/ui/components/label";
 import { useId } from "react";
@@ -36,6 +39,8 @@ export interface EntryValue {
   classAtEntry: string;
   eligibilityYears: string;
   isGradTransfer: boolean;
+  /** First season at the school they're leaving; blank guesses from the class. */
+  originStartYear: string;
   /** Announced, but the window isn't open: shown as Announced until entered. */
   staged: boolean;
   position: string;
@@ -57,6 +62,7 @@ export function emptyEntry(
     classAtEntry: "",
     eligibilityYears: "",
     isGradTransfer: false,
+    originStartYear: "",
     staged: false,
     position: "",
     heightIn: "",
@@ -94,6 +100,7 @@ export function entryPayload(entry: EntryValue) {
     classAtEntry: entry.classAtEntry || null,
     eligibilityYears: entry.eligibilityYears,
     isGradTransfer: entry.isGradTransfer,
+    originStartYear: entry.originStartYear,
     staged: entry.staged,
     attributes,
     ...sourcePayload(entry.source),
@@ -220,6 +227,24 @@ export function EntryFields({
             label: `${item.code} · ${item.label}`,
           }))}
         />
+        {/* A player we already have at the school keeps the year on file. */}
+        {lockedOrigin ? null : (
+          <TextField
+            label="There since"
+            inputMode="numeric"
+            className="w-24"
+            maxLength={4}
+            placeholder={String(
+              guessOriginStartYear(
+                Number(value.cycleYear) || new Date().getFullYear(),
+                value.classAtEntry,
+              ),
+            )}
+            title="First season at the school they're leaving. Blank uses the guess from their class."
+            value={value.originStartYear}
+            onChange={(originStartYear) => set({ originStartYear })}
+          />
+        )}
         <TextField
           label="Years left"
           inputMode="numeric"

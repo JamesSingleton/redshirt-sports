@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { isValidPosition, normalizePosition } from "./constants";
+import {
+  guessOriginStartYear,
+  isValidPosition,
+  normalizePosition,
+} from "./constants";
 
 describe("positions", () => {
   it("allows every football code ESPN uses", () => {
@@ -58,5 +62,19 @@ describe("normalizePosition", () => {
     expect(normalizePosition("football", "XYZ")).toBe("");
     expect(normalizePosition("football", "")).toBe("");
     expect(normalizePosition("mens-basketball", "QB")).toBe("");
+  });
+});
+
+describe("guessOriginStartYear", () => {
+  it("counts back the seasons their class has played", () => {
+    expect(guessOriginStartYear(2027, "FR")).toBe(2026);
+    expect(guessOriginStartYear(2027, "RS-FR")).toBe(2025);
+    expect(guessOriginStartYear(2027, "JR")).toBe(2024);
+    expect(guessOriginStartYear(2027, "GR")).toBe(2022);
+  });
+
+  it("falls back to the season before the cycle", () => {
+    expect(guessOriginStartYear(2027, null)).toBe(2026);
+    expect(guessOriginStartYear(2027, "")).toBe(2026);
   });
 });

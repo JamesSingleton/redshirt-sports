@@ -12,7 +12,7 @@ import {
 import { alias } from "drizzle-orm/pg-core";
 
 import { primaryDb as db } from "../client";
-import { PORTAL_SPORT_SLUGS } from "../portal/constants";
+import { type PlayerClassCode, PORTAL_SPORT_SLUGS } from "../portal/constants";
 import { normalizePlayerName, playerSlug } from "../portal/player-url";
 import {
   playerEnrollmentsTable,
@@ -33,6 +33,7 @@ import {
   lockPlayer,
   markPlayerPending,
   type PlayerSportAttributes,
+  PortalWriteError,
   refreshDuplicatePairs,
   requireActivePlayer,
   writePlayerAudit,
@@ -580,6 +581,117 @@ export async function updatePlayerSport(input: {
     });
     await markPlayerPending(tx, input.playerId);
     return row;
+  });
+}
+
+/** `recruitments.player_sport_id` belongs to this player. */
+const ownedByPlayer = (playerId: number) =>
+  sql`${recruitmentsTable.playerSportId} in (select ${playerSportsTable.id} from ${playerSportsTable} where ${playerSportsTable.playerId} = ${playerId})`;
+
+/**
+ * Correct a transfer entry's facts after it was saved: class, years of
+ * eligibility left, grad transfer. They're snapshots of the player at entry,
+ * not events, so they're edited in place.
+ */
+export async function updateRecruitmentDetails(input: {
+  playerId: number;
+  recruitmentId: number;
+  classAtEntry: PlayerClassCode | null;
+  eligibilityYears: number | null;
+  isGradTransfer: boolean;
+  actorUserId?: string | null;
+}) {
+  return db.transaction(async (tx) => {
+    await lockPlayer(tx, input.playerId);
+    await requireActivePlayer(tx, input.playerId);
+    const after = {
+      classAtEntry: input.classAtEntry,
+      eligibilityYears: input.eligibilityYears,
+      isGradTransfer: input.isGradTransfer,
+    };
+    const [row] = await tx
+      .update(recruitmentsTable)
+      .set(after)
+      .where(
+        and(
+          eq(recruitmentsTable.id, input.recruitmentId),
+          eq(recruitmentsTable.kind, "transfer"),
+          ownedByPlayer(input.playerId),
+        ),
+      )
+      .returning({ id: recruitmentsTable.id });
+    if (!row) {
+      throw new PortalWriteError(
+        "recruitment_not_found",
+        "Portal entry not found for this player.",
+      );
+    }
+    await writePlayerAudit(tx, {
+      playerId: input.playerId,
+      entity: "recruitments",
+      entityId: row.id,
+      action: "update",
+      after,
+      actorUserId: input.actorUserId,
+    });
+    await markPlayerPending(tx, input.playerId);
+    return row;
+  });
+}
+
+/** Correct the first season at a school in a player's career. */
+export async function updateEnrollmentStartYear(input: {
+  playerId: number;
+  enrollmentId: number;
+  startYear: number;
+  actorUserId?: string | null;
+}) {
+  return db.transaction(async (tx) => {
+    await lockPlayer(tx, input.playerId);
+    await requireActivePlayer(tx, input.playerId);
+    const [current] = await tx
+      .select({
+        id: playerEnrollmentsTable.id,
+        startYear: playerEnrollmentsTable.startYear,
+        endYear: playerEnrollmentsTable.endYear,
+      })
+      .from(playerEnrollmentsTable)
+      .innerJoin(
+        playerSportsTable,
+        eq(playerSportsTable.id, playerEnrollmentsTable.playerSportId),
+      )
+      .where(
+        and(
+          eq(playerEnrollmentsTable.id, input.enrollmentId),
+          eq(playerSportsTable.playerId, input.playerId),
+        ),
+      );
+    if (!current) {
+      throw new PortalWriteError(
+        "enrollment_not_found",
+        "That school isn't in this player's career.",
+      );
+    }
+    if (current.endYear !== null && input.startYear > current.endYear) {
+      throw new PortalWriteError(
+        "invalid_years",
+        `First season can't be after their last there (${current.endYear}).`,
+      );
+    }
+    await tx
+      .update(playerEnrollmentsTable)
+      .set({ startYear: input.startYear })
+      .where(eq(playerEnrollmentsTable.id, current.id));
+    await writePlayerAudit(tx, {
+      playerId: input.playerId,
+      entity: "player_enrollments",
+      entityId: current.id,
+      action: "update",
+      before: { startYear: current.startYear },
+      after: { startYear: input.startYear },
+      actorUserId: input.actorUserId,
+    });
+    await markPlayerPending(tx, input.playerId);
   });
 }
 

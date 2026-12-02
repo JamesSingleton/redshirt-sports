@@ -54,8 +54,11 @@ import {
   resolvePortalActor,
   reviewPlayerSubmission,
   searchPortalSchools,
+  setPlayerHidden,
+  updateEnrollmentStartYear,
   updatePlayerBio,
   updatePlayerSport,
+  updateRecruitmentDetails,
   voidRecruitmentEvent,
 } from "@redshirt-sports/db/queries";
 import * as Sentry from "@sentry/nextjs";
@@ -169,6 +172,10 @@ const transferEntrySchema = sourceSchema.extend({
   classAtEntry: z.enum(PLAYER_CLASS_CODES).optional().nullable(),
   eligibilityYears: optionalInt(0, 6),
   isGradTransfer: z.boolean().optional(),
+  /** First season at the school they're leaving; blank guesses from their class. */
+  originStartYear: optionalInt(1990, 2100).transform(
+    (value) => value ?? undefined,
+  ),
   attributes: attributesSchema.optional(),
   /** Announced, window not open yet: Announced on the site until marked entered. */
   staged: z.boolean().optional(),
@@ -682,6 +689,128 @@ export async function savePlayerSport(input: {
   } catch (error) {
     return failure(error);
   }
+}
+
+/** Class, years left, and grad transfer on a transfer entry, after it was saved. */
+export async function saveRecruitmentDetails(input: {
+  playerId: unknown;
+  details: unknown;
+}): Promise<PortalActionResult> {
+  await requireArea("portal");
+  const id = playerId.safeParse(input.playerId);
+  if (!id.success) return invalid(id.error);
+  const details = z
+    .object({
+      recruitmentId: z.coerce.number().int().positive(),
+      classAtEntry: z
+        .enum(PLAYER_CLASS_CODES)
+        .optional()
+        .nullable()
+        .or(z.literal("").transform(() => null))
+        .transform((value) => value ?? null),
+      eligibilityYears: optionalInt(0, 6),
+      isGradTransfer: z.boolean(),
+    })
+    .safeParse(input.details);
+  if (!details.success) return invalid(details.error);
+  try {
+    await updateRecruitmentDetails({
+      ...details.data,
+      playerId: id.data,
+      actorUserId: await actorId(),
+    });
+    refresh(id.data);
+    return { ok: true, message: "Saved.", playerId: id.data };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+/** Correct the first season at a school in the player's career. */
+export async function saveEnrollmentStartYear(input: {
+  playerId: unknown;
+  enrollmentId: unknown;
+  startYear: unknown;
+}): Promise<PortalActionResult> {
+  await requireArea("portal", "recruiting");
+  const id = playerId.safeParse(input.playerId);
+  if (!id.success) return invalid(id.error);
+  const enrollmentId = z.coerce
+    .number()
+    .int()
+    .positive()
+    .safeParse(input.enrollmentId);
+  if (!enrollmentId.success) return invalid(enrollmentId.error);
+  const startYear = z.coerce
+    .number({ message: "Enter a year." })
+    .int()
+    .min(1990, "Enter a year.")
+    .max(2100, "Enter a year.")
+    .safeParse(input.startYear);
+  if (!startYear.success) return invalid(startYear.error);
+  try {
+    await updateEnrollmentStartYear({
+      playerId: id.data,
+      enrollmentId: enrollmentId.data,
+      startYear: startYear.data,
+      actorUserId: await actorId(),
+    });
+    refresh(id.data);
+    return { ok: true, message: "Saved.", playerId: id.data };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+/**
+ * Take a player off the site now (they or a parent asked), or put them back.
+ * Hiding doesn't wait for a push; showing them again does.
+ */
+export async function setPlayerHiddenAction(input: {
+  playerId: unknown;
+  hidden: unknown;
+}): Promise<PortalActionResult> {
+  await requireArea("portal", "recruiting");
+  const id = playerId.safeParse(input.playerId);
+  if (!id.success) return invalid(id.error);
+  const hidden = z.boolean().safeParse(input.hidden);
+  if (!hidden.success) return invalid(hidden.error);
+  try {
+    await setPlayerHidden({
+      playerId: id.data,
+      hidden: hidden.data,
+      actorUserId: await actorId(),
+    });
+  } catch (error) {
+    return failure(error);
+  }
+  refresh(id.data);
+  if (!hidden.data) {
+    return {
+      ok: true,
+      message: "Shown again. They're back on the site at the next push.",
+      playerId: id.data,
+    };
+  }
+  const expiry = await expirePendingPortalPushes(expireWebPortalTags);
+  if (expiry.failed.length > 0) {
+    for (const failed of expiry.failed) {
+      Sentry.captureMessage(
+        `Portal push ${failed.pushId} cache expiry failed: ${failed.error}`,
+        "warning",
+      );
+    }
+    return {
+      ok: true,
+      message: `Hidden. The site didn't refresh yet (${expiry.failed[0]!.error}); tonight's job will retry.`,
+      playerId: id.data,
+    };
+  }
+  return {
+    ok: true,
+    message: "Hidden. They're off the site.",
+    playerId: id.data,
+  };
 }
 
 /**

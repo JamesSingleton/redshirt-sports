@@ -41,6 +41,9 @@ const db = vi.hoisted(() => {
     searchPortalSchools: vi.fn(),
     updatePlayerBio: vi.fn(),
     updatePlayerSport: vi.fn(),
+    updateRecruitmentDetails: vi.fn(),
+    updateEnrollmentStartYear: vi.fn(),
+    setPlayerHidden: vi.fn(),
     voidRecruitmentEvent: vi.fn(),
   };
 });
@@ -102,8 +105,11 @@ import {
   removePlayerExternalIdAction,
   removePlayerFilmAction,
   reviewSubmission,
+  saveEnrollmentStartYear,
   savePlayerBio,
   savePlayerSport,
+  saveRecruitmentDetails,
+  setPlayerHiddenAction,
   voidPortalMove,
 } from "@/actions/portal";
 import { requireArea } from "@/lib/access";
@@ -885,6 +891,118 @@ describe("portal admin actions", () => {
       db.removePlayerExternalId.mockRejectedValueOnce(new Error("boom"));
       expect(
         (await removePlayerExternalIdAction({ playerId: 4, id: 7 })).ok,
+      ).toBe(false);
+    });
+  });
+
+  describe("after a player is saved", () => {
+    it("edits an entry's class, years left, and grad transfer", async () => {
+      const details = {
+        recruitmentId: "12",
+        classAtEntry: "JR",
+        eligibilityYears: "2",
+        isGradTransfer: true,
+      };
+      expect((await saveRecruitmentDetails({ playerId: 1, details })).ok).toBe(
+        true,
+      );
+      expect(db.updateRecruitmentDetails).toHaveBeenCalledWith({
+        playerId: 1,
+        recruitmentId: 12,
+        classAtEntry: "JR",
+        eligibilityYears: 2,
+        isGradTransfer: true,
+        actorUserId: "user_admin",
+      });
+      await saveRecruitmentDetails({
+        playerId: 1,
+        details: { ...details, classAtEntry: "", eligibilityYears: "" },
+      });
+      expect(db.updateRecruitmentDetails).toHaveBeenLastCalledWith(
+        expect.objectContaining({ classAtEntry: null, eligibilityYears: null }),
+      );
+      for (const bad of [
+        { ...details, classAtEntry: "XX" },
+        { ...details, eligibilityYears: "9" },
+        { ...details, recruitmentId: "" },
+      ]) {
+        expect(
+          (await saveRecruitmentDetails({ playerId: 1, details: bad })).ok,
+        ).toBe(false);
+      }
+    });
+
+    it("corrects a first season in the career", async () => {
+      expect(
+        (
+          await saveEnrollmentStartYear({
+            playerId: 1,
+            enrollmentId: "4",
+            startYear: "2024",
+          })
+        ).ok,
+      ).toBe(true);
+      expect(db.updateEnrollmentStartYear).toHaveBeenCalledWith({
+        playerId: 1,
+        enrollmentId: 4,
+        startYear: 2024,
+        actorUserId: "user_admin",
+      });
+      const refused = await saveEnrollmentStartYear({
+        playerId: 1,
+        enrollmentId: 4,
+        startYear: "24",
+      });
+      expect(refused).toEqual({ ok: false, message: "Enter a year." });
+      db.updateEnrollmentStartYear.mockRejectedValueOnce(
+        new db.PortalWriteError("invalid_years", "Too late."),
+      );
+      expect(
+        await saveEnrollmentStartYear({
+          playerId: 1,
+          enrollmentId: 4,
+          startYear: 2030,
+        }),
+      ).toEqual({ ok: false, message: "Too late." });
+    });
+
+    it("hides a player and refreshes the site now", async () => {
+      db.setPlayerHidden.mockResolvedValue({ tags: ["player:1"] });
+      const result = await setPlayerHiddenAction({ playerId: 1, hidden: true });
+      expect(result).toEqual({
+        ok: true,
+        message: "Hidden. They're off the site.",
+        playerId: 1,
+      });
+      expect(db.setPlayerHidden).toHaveBeenCalledWith({
+        playerId: 1,
+        hidden: true,
+        actorUserId: "user_admin",
+      });
+      expect(db.expirePendingPortalPushes).toHaveBeenCalledWith(mockExpireWeb);
+    });
+
+    it("says when the site didn't refresh after hiding", async () => {
+      db.setPlayerHidden.mockResolvedValue({ tags: ["player:1"] });
+      db.expirePendingPortalPushes.mockResolvedValue({
+        expired: 0,
+        failed: [{ pushId: 9, error: "Site cache refresh failed (500)" }],
+      });
+      const result = await setPlayerHiddenAction({ playerId: 1, hidden: true });
+      expect(result.ok).toBe(true);
+      expect(result.message).toMatch(/tonight's job will retry/);
+    });
+
+    it("shows a player again at the next push", async () => {
+      db.setPlayerHidden.mockResolvedValue({ tags: [] });
+      const result = await setPlayerHiddenAction({
+        playerId: 1,
+        hidden: false,
+      });
+      expect(result.message).toMatch(/next push/);
+      expect(db.expirePendingPortalPushes).not.toHaveBeenCalled();
+      expect(
+        (await setPlayerHiddenAction({ playerId: 1, hidden: "yes" })).ok,
       ).toBe(false);
     });
   });
