@@ -334,7 +334,7 @@ async function HomeContent() {
   if (areas.has("admin")) return <AdminDashboard />;
   const [user, pending] = await Promise.all([
     currentUser(),
-    areas.has("portal") ? getPortalPending() : null,
+    areas.has("portal") || areas.has("recruiting") ? getPortalPending() : null,
   ]);
   return (
     <StaffHome

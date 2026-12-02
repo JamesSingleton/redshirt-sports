@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   createPortalPlayer,
   getPortalPlayer,
+  listPortalPlayers,
 } from "../src/queries/portal-admin";
 import { getPublishedPlayer } from "../src/queries/portal-player";
 import { pushPortal } from "../src/queries/portal-publish";
@@ -205,5 +206,31 @@ describe("high school recruitments", () => {
       .from(playersTable)
       .where(eq(playersTable.id, id));
     expect(player?.pendingSince).toBeNull();
+  });
+
+  it("lists recruits on their own desk, and transfers plus new players on the portal's", async () => {
+    const kai = await recruit();
+    const jalen = await createPortalPlayer({
+      firstName: "Jalen",
+      lastName: "Brooks",
+      entry: {
+        sportId: footballId,
+        cycleYear: 2027,
+        origin: { schoolId: montana },
+        enteredAt: day(2),
+        classAtEntry: "RS-SO",
+        attributes: { position: "QB" },
+      },
+    });
+    const bare = await createPortalPlayer({
+      firstName: "Ty",
+      lastName: "Reed",
+    });
+    const ids = async (kind: "transfer" | "high_school") =>
+      (await listPortalPlayers({ kind })).map((player) => player.id).sort();
+
+    expect(await ids("high_school")).toEqual([kai.id]);
+    expect(await ids("transfer")).toEqual([jalen.id, bare.id].sort());
+    expect(await listPortalPlayers()).toHaveLength(3);
   });
 });

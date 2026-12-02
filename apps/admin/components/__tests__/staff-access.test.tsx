@@ -34,9 +34,12 @@ describe("nav", () => {
     const titles = (areas: Parameters<typeof navItemsFor>[0]) =>
       navItemsFor(areas).map((item) => item.title);
     expect(titles(["portal"])).toEqual(["Home", "Transfer portal"]);
+    expect(titles(["recruiting"])).toEqual(["Home", "High school recruiting"]);
     expect(titles(["ballots"])).toEqual(["Home", "Ballots"]);
     expect(titles(["admin", "portal", "ballots"])).toContain("Staff");
-    expect(titles(["admin", "portal", "ballots"])).toHaveLength(11);
+    expect(titles(["admin", "portal", "recruiting", "ballots"])).toHaveLength(
+      12,
+    );
   });
 });
 
@@ -45,7 +48,7 @@ describe("staff home", () => {
     render(
       <StaffHome
         firstName="Zach"
-        areas={["portal", "ballots"]}
+        areas={["portal", "recruiting", "ballots"]}
         portalPending={3}
       />,
     );
@@ -55,6 +58,9 @@ describe("staff home", () => {
     expect(
       screen.getByRole("link", { name: /Transfer portal/ }),
     ).toHaveAttribute("href", "/portal");
+    expect(
+      screen.getByRole("link", { name: /High school recruiting/ }),
+    ).toHaveAttribute("href", "/recruiting");
     expect(screen.getByText("3 players waiting to push")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Ballots/ })).toHaveAttribute(
       "href",

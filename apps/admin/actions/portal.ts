@@ -59,7 +59,7 @@ import * as Sentry from "@sentry/nextjs";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
-import { requireArea } from "@/lib/access";
+import { deskArea, requireArea } from "@/lib/access";
 import { expireWebPortalTags } from "@/lib/revalidate-web-portal";
 
 export type PortalActionResult = {
@@ -305,8 +305,10 @@ function failure(error: unknown): PortalActionResult {
 }
 
 function refresh(id?: number) {
-  revalidatePath("/portal");
-  if (id) revalidatePath(`/portal/players/${id}`);
+  for (const desk of ["/portal", "/recruiting"]) {
+    revalidatePath(desk);
+    if (id) revalidatePath(`${desk}/players/${id}`);
+  }
 }
 
 // ---------- Reads ----------
@@ -314,14 +316,17 @@ function refresh(id?: number) {
 export async function getPortalDesk(input: {
   pendingOnly?: boolean;
   beforeId?: number;
+  kind?: "transfer" | "high_school";
 }) {
-  await requireArea("portal");
+  if (input.kind) await requireArea(deskArea(input.kind));
+  else await requireArea("portal", "recruiting");
   const [sports, pending, players] = await Promise.all([
     listPortalSports(),
     getPortalPendingSummary(),
     listPortalPlayers({
       pendingOnly: input.pendingOnly,
       beforeId: input.beforeId,
+      kind: input.kind,
     }),
   ]);
   return { sports, pending, players };
@@ -331,12 +336,12 @@ export type PortalDesk = Awaited<ReturnType<typeof getPortalDesk>>;
 
 /** Saves waiting for Push to site, for the home page. */
 export async function getPortalPending() {
-  await requireArea("portal");
+  await requireArea("portal", "recruiting");
   return getPortalPendingSummary();
 }
 
 export async function getPortalPlayerPage(id: number) {
-  await requireArea("portal");
+  await requireArea("portal", "recruiting");
   const [player, sports, pending, externalIds] = await Promise.all([
     getPortalPlayer(id),
     listPortalSports(),
@@ -370,7 +375,7 @@ const duplicateContextSchema = z
  * `context` (sport, origin school, high-school class) tells namesakes apart.
  */
 export async function findPortalDuplicates(name: string, context?: unknown) {
-  await requireArea("portal");
+  await requireArea("portal", "recruiting");
   const matches = await findSimilarPlayers(name.slice(0, 200), { limit: 20 });
   return rankDuplicates(matches, duplicateContextSchema.parse(context ?? {}));
 }
@@ -393,7 +398,7 @@ export type EspnPrefill =
 
 /** A new player's details from their ESPN profile link. */
 export async function prefillFromEspn(url: string): Promise<EspnPrefill> {
-  await requireArea("portal");
+  await requireArea("portal", "recruiting");
   const parsed = parseEspnPlayerUrl(String(url ?? ""));
   if (!parsed) {
     return {
@@ -433,7 +438,7 @@ export async function prefillFromEspn(url: string): Promise<EspnPrefill> {
 }
 
 export async function findPortalSchools(query: string) {
-  await requireArea("portal");
+  await requireArea("portal", "recruiting");
   return searchPortalSchools(query.slice(0, 80));
 }
 
@@ -449,7 +454,7 @@ export async function createPortalPlayerAction(input: {
   /** The ESPN id the form was filled from, recorded on the new player. */
   espnId?: unknown;
 }): Promise<PortalActionResult> {
-  await requireArea("portal");
+  await requireArea("portal", "recruiting");
   const espnId = z
     .string()
     .regex(/^\d{1,12}$/)
@@ -461,6 +466,8 @@ export async function createPortalPlayerAction(input: {
   const entry =
     input.entry === null ? null : entrySchema.safeParse(input.entry);
   if (entry && !entry.success) return invalid(entry.error);
+  // Each desk adds only its own kind of entry; submissions are the portal's.
+  if (entry) await requireArea(deskArea(entry.data.kind));
   const notDuplicateOf = z
     .array(playerId)
     .max(20)
@@ -472,6 +479,7 @@ export async function createPortalPlayerAction(input: {
     .nullable()
     .safeParse(input.submissionId);
   if (!submissionId.success) return invalid(submissionId.error);
+  if (submissionId.data) await requireArea("portal");
   try {
     const actorUserId = await actorId();
     if (espnId.data) {
@@ -520,11 +528,12 @@ export async function enterPortal(input: {
   playerId: unknown;
   entry: unknown;
 }): Promise<PortalActionResult> {
-  await requireArea("portal");
+  await requireArea("portal", "recruiting");
   const id = playerId.safeParse(input.playerId);
   if (!id.success) return invalid(id.error);
   const entry = entrySchema.safeParse(input.entry);
   if (!entry.success) return invalid(entry.error);
+  await requireArea(deskArea(entry.data.kind));
   try {
     await openRecruitment({
       ...entry.data,
@@ -542,7 +551,7 @@ export async function recordPortalMove(input: {
   playerId: unknown;
   move: unknown;
 }): Promise<PortalActionResult> {
-  await requireArea("portal");
+  await requireArea("portal", "recruiting");
   const id = playerId.safeParse(input.playerId);
   if (!id.success) return invalid(id.error);
   const move = moveSchema.safeParse(input.move);
@@ -567,7 +576,7 @@ export async function recordPortalMoves(input: {
   playerId: unknown;
   moves: unknown;
 }): Promise<PortalActionResult> {
-  await requireArea("portal");
+  await requireArea("portal", "recruiting");
   const id = playerId.safeParse(input.playerId);
   if (!id.success) return invalid(id.error);
   const moves = z.array(moveSchema).min(1).max(12).safeParse(input.moves);
@@ -594,7 +603,7 @@ export async function voidPortalMove(input: {
   eventId: unknown;
   reason: unknown;
 }): Promise<PortalActionResult> {
-  await requireArea("portal");
+  await requireArea("portal", "recruiting");
   const id = playerId.safeParse(input.playerId);
   const eventId = z.coerce.number().int().positive().safeParse(input.eventId);
   const reason = optionalText(200).safeParse(input.reason);
@@ -618,7 +627,7 @@ export async function savePlayerBio(input: {
   playerId: unknown;
   bio: unknown;
 }): Promise<PortalActionResult> {
-  await requireArea("portal");
+  await requireArea("portal", "recruiting");
   const id = playerId.safeParse(input.playerId);
   if (!id.success) return invalid(id.error);
   const bio = bioSchema.safeParse(input.bio);
@@ -641,7 +650,7 @@ export async function savePlayerSport(input: {
   sportId: unknown;
   attributes: unknown;
 }): Promise<PortalActionResult> {
-  await requireArea("portal");
+  await requireArea("portal", "recruiting");
   const id = playerId.safeParse(input.playerId);
   if (!id.success) return invalid(id.error);
   const sportId = z.string().min(1).safeParse(input.sportId);
@@ -668,7 +677,7 @@ export async function savePlayerSport(input: {
  * the nightly job retries the refresh.
  */
 export async function pushPortalToSite(): Promise<PortalActionResult> {
-  await requireArea("portal");
+  await requireArea("portal", "recruiting");
   let pushed: Awaited<ReturnType<typeof pushPortal>>;
   try {
     pushed = await pushPortal({
@@ -714,7 +723,7 @@ export async function addPlayerExternalIdAction(input: {
   provider: unknown;
   value: unknown;
 }): Promise<PortalActionResult> {
-  await requireArea("portal");
+  await requireArea("portal", "recruiting");
   const id = playerId.safeParse(input.playerId);
   if (!id.success) return invalid(id.error);
   const parsed = externalIdSchema.safeParse({
@@ -739,7 +748,7 @@ export async function removePlayerExternalIdAction(input: {
   playerId: unknown;
   id: unknown;
 }): Promise<PortalActionResult> {
-  await requireArea("portal");
+  await requireArea("portal", "recruiting");
   const player = playerId.safeParse(input.playerId);
   if (!player.success) return invalid(player.error);
   const id = positiveId.safeParse(input.id);
@@ -764,7 +773,7 @@ export async function addPlayerFilmAction(input: {
   playerId: unknown;
   film: unknown;
 }): Promise<PortalActionResult> {
-  await requireArea("portal");
+  await requireArea("portal", "recruiting");
   const id = playerId.safeParse(input.playerId);
   if (!id.success) return invalid(id.error);
   const film = filmSchema.safeParse(input.film);
@@ -789,7 +798,7 @@ export async function removePlayerFilmAction(input: {
   playerId: unknown;
   id: unknown;
 }): Promise<PortalActionResult> {
-  await requireArea("portal");
+  await requireArea("portal", "recruiting");
   const player = playerId.safeParse(input.playerId);
   if (!player.success) return invalid(player.error);
   const id = positiveId.safeParse(input.id);

@@ -60,8 +60,10 @@ vi.mock("@/lib/access", () => ({
   requireArea: vi.fn(async () => ({
     userId: "user_admin",
     roles: ["admin"],
-    areas: new Set(["admin", "portal", "ballots"]),
+    areas: new Set(["admin", "portal", "recruiting", "ballots"]),
   })),
+  deskArea: (kind: string) =>
+    kind === "high_school" ? "recruiting" : "portal",
 }));
 vi.mock("@/lib/revalidate-web-portal", () => ({
   expireWebPortalTags: mockExpireWeb,
@@ -104,6 +106,7 @@ import {
   savePlayerSport,
   voidPortalMove,
 } from "@/actions/portal";
+import { requireArea } from "@/lib/access";
 
 const bio = { firstName: " Jalen ", lastName: "Brooks", suffix: "" };
 const entry = {
@@ -478,6 +481,8 @@ describe("portal admin actions", () => {
         }),
       );
       expect(db.openRecruitment.mock.lastCall![0]).not.toHaveProperty("origin");
+      // Opening one needs the recruiting desk, not the portal.
+      expect(vi.mocked(requireArea)).toHaveBeenLastCalledWith("recruiting");
       // A transfer still needs the school they're leaving; a recruit needs a class.
       const calls = db.openRecruitment.mock.calls.length;
       for (const bad of [

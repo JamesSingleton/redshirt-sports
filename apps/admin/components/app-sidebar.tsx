@@ -18,6 +18,7 @@ import {
   IconHome,
   IconId,
   IconListDetails,
+  IconSchool,
   IconTransfer,
   IconTrophy,
   IconUserShield,
@@ -56,6 +57,12 @@ const NAV_ITEMS: {
     url: "/portal",
     icon: IconTransfer,
     area: "portal",
+  },
+  {
+    title: "High school recruiting",
+    url: "/recruiting",
+    icon: IconSchool,
+    area: "recruiting",
   },
   {
     title: "Ratings & SOS",
