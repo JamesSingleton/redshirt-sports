@@ -99,12 +99,24 @@ describe("portal hub data", () => {
       {
         sport: "football",
         cycleYear: 2026,
-        counts: { all: 2, entered: 1, committed: 1, withdrawn: 0 },
+        counts: {
+          all: 2,
+          announced: 0,
+          entered: 1,
+          committed: 1,
+          withdrawn: 0,
+        },
       },
       {
         sport: "mens-basketball",
         cycleYear: 2026,
-        counts: { all: 2, entered: 1, committed: 0, withdrawn: 1 },
+        counts: {
+          all: 2,
+          announced: 0,
+          entered: 1,
+          committed: 0,
+          withdrawn: 1,
+        },
       },
     ]);
     expect(hub.moves).toHaveLength(4);

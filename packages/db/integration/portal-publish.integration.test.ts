@@ -15,6 +15,7 @@ import {
   pushPortal,
 } from "../src/queries/portal-publish";
 import {
+  dropStagedRecruitment,
   enterStagedRecruitment,
   getRecruitmentEvents,
   openRecruitment,
@@ -396,7 +397,7 @@ describe("pushPortal", () => {
 });
 
 describe("staged entries", () => {
-  it("keeps a staged-only player off the site until they enter", async () => {
+  it("publishes a staged player as announced, then entered", async () => {
     const player = await newPlayer();
     const { recruitment } = await enter(player.id, {
       staged: true,
@@ -408,8 +409,18 @@ describe("staged entries", () => {
     });
 
     await pushPortal({ trigger: "admin" });
-    expect(await publishedPlayer(player.id)).toBeUndefined();
-    expect(await wireRows(player.id)).toEqual([]);
+    const staged = publishedPlayerDocSchema.parse(
+      (await publishedPlayer(player.id))!.doc,
+    );
+    const [announced] = staged.sports[0]!.recruitments;
+    expect(announced).toMatchObject({ status: "announced" });
+    expect(announced!.enteredAt).toBeUndefined();
+    const before = await wireRows(player.id);
+    expect(before.map((row) => [row.type, row.row])).toEqual([
+      ["announced", expect.objectContaining({ status: "announced" })],
+    ]);
+    // Source fields stay private, as on every row.
+    expect(JSON.stringify(before)).not.toContain("private-source");
 
     await enterStagedRecruitment({
       recruitmentId: recruitment.id,
@@ -422,22 +433,29 @@ describe("staged entries", () => {
     );
     const [published] = doc.sports[0]!.recruitments;
     expect(published).toMatchObject({ status: "entered" });
-    expect(new Date(published!.enteredAt)).toEqual(day(4));
-    // The announcement itself stays private.
-    expect(published!.events.map((event) => event.type)).toEqual(["entered"]);
-    expect((await wireRows(player.id)).map((row) => row.type)).toEqual([
+    expect(new Date(published!.enteredAt!)).toEqual(day(4));
+    expect(published!.events.map((event) => event.type)).toEqual([
+      "announced",
       "entered",
     ]);
+    const after = await wireRows(player.id);
+    expect(after.map((row) => row.type)).toEqual(["announced", "entered"]);
+    // Every row carries the recruitment's current status.
+    expect(
+      after.every(
+        (row) => publishedWireRowSchema.parse(row.row).status === "entered",
+      ),
+    ).toBe(true);
   });
 
-  it("publishes a player's other moves but never their staged entry", async () => {
+  it("lists a player's earlier moves after their staged entry", async () => {
     const player = await newPlayer();
     const { recruitment: first } = await enter(player.id, {
       cycleYear: 2026,
       enteredAt: day(2, 2026),
     });
     await move(first.id, "enrolled", 20, school.idaho);
-    await enter(player.id, {
+    const { recruitment: staged } = await enter(player.id, {
       origin: { schoolId: school.idaho },
       staged: true,
       enteredAt: day(28, 2026),
@@ -447,24 +465,29 @@ describe("staged entries", () => {
     const doc = publishedPlayerDocSchema.parse(
       (await publishedPlayer(player.id))!.doc,
     );
+    // Newest first, though the staged one has no entry date.
     expect(doc.sports[0]!.recruitments.map((row) => row.id)).toEqual([
+      staged.id,
       first.id,
     ]);
-    expect(
-      new Set((await wireRows(player.id)).map((row) => row.recruitmentId)),
-    ).toEqual(new Set([first.id]));
   });
 
-  it("a staged player who never enters is never published", async () => {
+  it("a staged player who never enters shows as withdrawn", async () => {
     const player = await newPlayer();
     const { recruitment } = await enter(player.id, {
       staged: true,
       enteredAt: day(28, 2026),
     });
-    await move(recruitment.id, "withdrew", 3);
+    await dropStagedRecruitment({
+      recruitmentId: recruitment.id,
+      occurredAt: day(3),
+    });
     await pushPortal({ trigger: "admin" });
-    expect(await publishedPlayer(player.id)).toBeUndefined();
-    expect(await wireRows(player.id)).toEqual([]);
+    const rows = await wireRows(player.id);
+    expect(rows.map((row) => row.type)).toEqual(["announced", "withdrew"]);
+    expect(publishedWireRowSchema.parse(rows.at(-1)!.row).status).toBe(
+      "withdrawn",
+    );
   });
 
   it("only a staged entry can be marked entered", async () => {

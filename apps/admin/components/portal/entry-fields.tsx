@@ -35,7 +35,7 @@ export interface EntryValue {
   classAtEntry: string;
   eligibilityYears: string;
   isGradTransfer: boolean;
-  /** Announced, but the window isn't open: kept off the site until entered. */
+  /** Announced, but the window isn't open: shown as Announced until entered. */
   staged: boolean;
   position: string;
   heightIn: string;
@@ -191,8 +191,9 @@ export function EntryFields({
               Staged: announced, but the portal isn&apos;t open yet
             </Label>
             <p className="text-muted-foreground text-xs">
-              Stays off the site, even when you push. Mark them entered from the
-              Staged page once they&apos;re officially in.
+              Shows as &ldquo;Announced&rdquo; on the tracker after a push, not
+              as entered. Mark them entered from the Staged page once
+              they&apos;re officially in.
             </p>
           </div>
         </div>

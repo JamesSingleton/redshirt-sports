@@ -284,7 +284,7 @@ export function StagedList({ staged }: { staged: Staged[] }) {
                         size="sm"
                         variant="ghost"
                         disabled={pending}
-                        title="They changed their mind. Nothing was published."
+                        title="They changed their mind. They show as Withdrawn after the next push."
                         onClick={() => drop(row)}
                       >
                         Didn&apos;t enter

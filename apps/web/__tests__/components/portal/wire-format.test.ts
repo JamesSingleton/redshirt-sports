@@ -19,6 +19,7 @@ import {
   schoolView,
   share,
   statusTab,
+  statusTabs,
   wireCounts,
   wireSchoolOptions,
 } from "@/components/portal/wire-format";
@@ -251,10 +252,41 @@ describe("players", () => {
     expect(byStatus(players, "")).toHaveLength(3);
     expect(wireCounts(players)).toEqual({
       all: 3,
+      announced: 0,
       entered: 1,
       committed: 1,
       withdrawn: 1,
     });
+  });
+});
+
+describe("announced players", () => {
+  it("have their own tab and count, on the portal only", () => {
+    const announced = wireData([
+      wireRow({ recruitmentId: 7, type: "announced", status: "announced" }),
+      wireRow({ recruitmentId: 8 }),
+    ]);
+    const players = filterWirePlayers(announced, EMPTY_FILTERS);
+    expect(statusTab("announced")).toBe("announced");
+    expect(byStatus(players, "announced").map((p) => p.recruitmentId)).toEqual([
+      7,
+    ]);
+    expect(wireCounts(players)).toMatchObject({
+      all: 2,
+      announced: 1,
+      entered: 1,
+    });
+    expect(statusTabs("transfer").map((tab) => tab.label)).toEqual([
+      "All",
+      "Announced",
+      "Entered",
+      "Committed",
+      "Withdrawn",
+    ]);
+    // Only a transfer can be staged: recruits have no Announced tab.
+    expect(statusTabs("high_school").map((tab) => tab.value)).not.toContain(
+      "announced",
+    );
   });
 });
 

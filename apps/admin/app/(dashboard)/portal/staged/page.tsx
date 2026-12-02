@@ -30,9 +30,9 @@ async function StagedContent() {
           </Link>
           <h1 className="text-3xl font-semibold tracking-tight">Staged</h1>
           <p className="text-muted-foreground max-w-2xl text-sm">
-            Players who said they&apos;ll enter before the portal opened.
-            They&apos;re off the site until you mark them entered, so opening
-            day is a search and a click.
+            Players who said they&apos;ll enter before the portal opened. The
+            tracker shows them as Announced until you mark them entered, so
+            opening day is a search and a click.
           </p>
         </div>
         <Button render={<Link href="/portal/new" />}>Add player</Button>

@@ -137,11 +137,13 @@ export function playerPageDescription(data: PortalPlayerData) {
   const year = recruitment.cycleYear;
   const verb = MOVE_VERBS[recruitment.status];
   const move =
-    recruitment.status === "entered"
-      ? `entered the ${year} transfer portal from ${origin}`
-      : recruitment.status === "withdrawn"
-        ? `withdrew from the ${year} transfer portal and returned to ${origin}`
-        : `${verb} ${nameOf(data, recruitment.destination)} from ${origin} in the ${year} transfer portal`;
+    recruitment.status === "announced"
+      ? `announced they'll enter the ${year} transfer portal from ${origin}`
+      : recruitment.status === "entered"
+        ? `entered the ${year} transfer portal from ${origin}`
+        : recruitment.status === "withdrawn"
+          ? `withdrew from the ${year} transfer portal and returned to ${origin}`
+          : `${verb} ${nameOf(data, recruitment.destination)} from ${origin} in the ${year} transfer portal`;
   return `${intro}, ${move}. Full portal history, offers, and college career.`;
 }
 
@@ -295,6 +297,7 @@ export interface MoveCard {
 }
 
 const STATUS_VERBS: Record<PublishedRecruitment["status"], string> = {
+  announced: "Announced",
   entered: "Entered",
   committed: "Committed",
   signed: "Signed",
@@ -329,16 +332,16 @@ export function moveCard(
         : {}),
       statusLine:
         recruitment.status === "entered"
-          ? `Recruiting since ${formatWireDate(recruitment.enteredAt)}`
+          ? `Recruiting since ${formatWireDate(recruitment.enteredAt ?? recruitment.statusAt)}`
           : statusLine,
       details: [`Class of ${recruitment.cycleYear}`],
     };
   }
   const from = schoolView(data, recruitment.origin);
   const details = [
-    recruitment.status === "entered"
-      ? null
-      : `Entered ${formatWireDate(recruitment.enteredAt)}`,
+    recruitment.enteredAt && recruitment.status !== "entered"
+      ? `Entered ${formatWireDate(recruitment.enteredAt)}`
+      : null,
     recruitment.isGradTransfer ? "Graduate transfer" : "Undergraduate transfer",
   ].filter((detail): detail is string => detail !== null);
   const base = {
@@ -354,7 +357,11 @@ export function moveCard(
       to: { kind: "returning", name: from?.name ?? "previous school" },
     };
   }
-  if (recruitment.status === "entered" || !recruitment.destination) {
+  if (
+    recruitment.status === "announced" ||
+    recruitment.status === "entered" ||
+    !recruitment.destination
+  ) {
     return {
       ...base,
       labels: ["Previous school", "Next school"],
@@ -499,7 +506,18 @@ export function journeyStops(
 ): JourneyStop[] {
   const stops: JourneyStop[] = [];
   const latest = sport.recruitments[0];
-  if (latest?.status === "entered") {
+  if (latest?.status === "announced") {
+    stops.push({
+      key: "next",
+      kind: "next",
+      view: null,
+      name: "Undecided",
+      line: `Announced ${formatWireDate(latest.statusAt)} they'll enter the portal · not in yet`,
+      years: null,
+      status: "announced",
+      events: [],
+    });
+  } else if (latest?.status === "entered") {
     stops.push({
       key: "next",
       kind: "next",
@@ -507,7 +525,7 @@ export function journeyStops(
       name: "Undecided",
       line: isHighSchool(latest)
         ? `Class of ${latest.cycleYear} · no commitment reported`
-        : `In the portal since ${formatWireDate(latest.enteredAt)} · no commitment reported`,
+        : `In the portal since ${formatWireDate(latest.enteredAt ?? latest.statusAt)} · no commitment reported`,
       years: null,
       status: "entered",
       ...(isHighSchool(latest) ? { statusLabel: "Uncommitted" } : {}),

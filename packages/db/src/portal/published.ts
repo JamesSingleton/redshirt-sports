@@ -10,11 +10,8 @@ import {
   VISIT_TYPES,
 } from "./constants";
 
-/** Staged entries are never published, so the site never sees `announced`. */
-const publishedStatus = z.enum(RECRUITMENT_STATUSES).exclude(["announced"]);
-const publishedEventType = z
-  .enum(RECRUITMENT_EVENT_TYPES)
-  .exclude(["announced"]);
+const publishedStatus = z.enum(RECRUITMENT_STATUSES);
+const publishedEventType = z.enum(RECRUITMENT_EVENT_TYPES);
 
 /**
  * The shape of what the push writes to `published_players.doc` and
@@ -72,7 +69,8 @@ const publishedRecruitmentSchema = z.object({
   cycleYear: z.number(),
   status: publishedStatus,
   statusAt: isoDate,
-  enteredAt: isoDate,
+  /** Absent while the player has only announced they'll enter. */
+  enteredAt: isoDate.optional(),
   closedAt: isoDate.optional(),
   classAtEntry: z.enum(PLAYER_CLASS_CODES).optional(),
   eligibilityYears: z.number().optional(),

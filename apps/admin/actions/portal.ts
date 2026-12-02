@@ -170,7 +170,7 @@ const transferEntrySchema = sourceSchema.extend({
   eligibilityYears: optionalInt(0, 6),
   isGradTransfer: z.boolean().optional(),
   attributes: attributesSchema.optional(),
-  /** Announced, window not open yet: kept off the site until marked entered. */
+  /** Announced, window not open yet: Announced on the site until marked entered. */
   staged: z.boolean().optional(),
 });
 
@@ -551,7 +551,7 @@ export async function enterPortal(input: {
       ok: true,
       message:
         entry.data.kind === "transfer" && entry.data.staged
-          ? "Staged. They stay off the site until you mark them entered."
+          ? "Staged. They show as Announced until you mark them entered."
           : "Entered the portal.",
       playerId: id.data,
     };
