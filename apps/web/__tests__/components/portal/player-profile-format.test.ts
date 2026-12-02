@@ -34,6 +34,8 @@ describe("position groups", () => {
     expect(positionPlural("football", "S")).toBe("safeties");
     expect(positionPlural("football", "QB")).toBe("quarterbacks");
     expect(positionPlural("football", "DL")).toBe("defensive linemen");
+    expect(positionPlural("football", "OL")).toBe("offensive linemen");
+    expect(positionPlural("football", "DB")).toBe("defensive backs");
     expect(positionPlural("football", "IOL")).toBe(
       "interior offensive linemen",
     );
