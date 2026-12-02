@@ -157,17 +157,27 @@ export interface PlayerPosition {
  * check constraint because the valid set depends on the sport.
  */
 export const POSITIONS_BY_SPORT: Record<string, readonly PlayerPosition[]> = {
+  // Our codes plus every code ESPN uses, so an ESPN profile always fits.
   football: [
     { code: "QB", label: "Quarterback" },
     { code: "RB", label: "Running back" },
+    { code: "FB", label: "Fullback" },
     { code: "WR", label: "Wide receiver" },
     { code: "TE", label: "Tight end" },
     { code: "OL", label: "Offensive line" },
     { code: "OT", label: "Offensive tackle" },
+    { code: "G", label: "Guard" },
+    { code: "C", label: "Center" },
     { code: "IOL", label: "Interior offensive line" },
     { code: "DL", label: "Defensive line" },
+    { code: "DE", label: "Defensive end" },
+    { code: "DT", label: "Defensive tackle" },
+    { code: "NT", label: "Nose tackle" },
     { code: "EDGE", label: "Edge" },
     { code: "LB", label: "Linebacker" },
+    { code: "OLB", label: "Outside linebacker" },
+    { code: "ILB", label: "Inside linebacker" },
+    { code: "MLB", label: "Middle linebacker" },
     { code: "DB", label: "Defensive back" },
     { code: "CB", label: "Cornerback" },
     { code: "S", label: "Safety" },
@@ -180,16 +190,20 @@ export const POSITIONS_BY_SPORT: Record<string, readonly PlayerPosition[]> = {
     { code: "PG", label: "Point guard" },
     { code: "SG", label: "Shooting guard" },
     { code: "CG", label: "Combo guard" },
+    { code: "G", label: "Guard" },
     { code: "SF", label: "Small forward" },
     { code: "PF", label: "Power forward" },
+    { code: "F", label: "Forward" },
     { code: "C", label: "Center" },
   ],
   "womens-basketball": [
     { code: "PG", label: "Point guard" },
     { code: "SG", label: "Shooting guard" },
     { code: "CG", label: "Combo guard" },
+    { code: "G", label: "Guard" },
     { code: "SF", label: "Small forward" },
     { code: "PF", label: "Power forward" },
+    { code: "F", label: "Forward" },
     { code: "C", label: "Center" },
   ],
 };
@@ -204,20 +218,9 @@ export function isValidPosition(sportSlug: string, code: string): boolean {
   );
 }
 
-/**
- * Codes other sources (ESPN) use for a position we name differently. Only
- * unambiguous ones: ESPN's DE can be an edge or an interior lineman.
- */
+/** Other spellings of a position we have: one position, one filter. */
 const POSITION_ALIASES: Record<string, Record<string, string>> = {
-  football: {
-    G: "IOL",
-    OG: "IOL",
-    C: "IOL",
-    DT: "DL",
-    NT: "DL",
-    PK: "K",
-    FB: "RB",
-  },
+  football: { PK: "K", OG: "G", SAF: "S" },
 };
 
 /**

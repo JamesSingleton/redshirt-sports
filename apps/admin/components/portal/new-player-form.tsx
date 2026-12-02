@@ -8,7 +8,7 @@ import { Label } from "@redshirt-sports/ui/components/label";
 import { toast } from "@redshirt-sports/ui/components/toast";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
 
 import {
   createPortalPlayerAction,
@@ -192,6 +192,21 @@ export function NewPlayerForm({
   );
   const [filling, startFill] = useTransition();
 
+  // Next keeps this page mounted, hidden, after you leave it, and effects
+  // rerun when it's shown again. After a save, coming back means "add the
+  // next one", so start blank; an unsaved draft is kept.
+  const saved = useRef(false);
+  useEffect(() => {
+    if (!saved.current) return;
+    saved.current = false;
+    setBio(EMPTY_BIO);
+    setWithEntry(true);
+    setEntry({ ...emptyEntry(sports[0]?.id ?? ""), kind });
+    setConfirmedNew(false);
+    setEspnLink("");
+    setEspn(null);
+  }, [sports, kind]);
+
   /** Fill what's still empty from the player's ESPN profile. */
   const fillFromEspn = () =>
     startFill(async () => {
@@ -273,6 +288,7 @@ export function NewPlayerForm({
         return;
       }
       toast.success(result.message);
+      saved.current = true;
       router.push(`${base}/players/${result.playerId}`);
     });
 
