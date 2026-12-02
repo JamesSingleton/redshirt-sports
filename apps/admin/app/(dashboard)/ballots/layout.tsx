@@ -1,11 +1,10 @@
-import { requireArea } from "@/lib/access";
+import { AreaGate } from "@/components/area-gate";
 
 /** Read-only ballots: admins and ballot viewers. Everyone else gets a 404. */
-export default async function BallotsLayout({
+export default function BallotsLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  await requireArea("ballots");
-  return children;
+  return <AreaGate area="ballots">{children}</AreaGate>;
 }

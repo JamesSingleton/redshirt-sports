@@ -1,11 +1,10 @@
-import { requireArea } from "@/lib/access";
+import { AreaGate } from "@/components/area-gate";
 
 /** High school recruiting: admins and recruiting staff. Everyone else gets a 404. */
-export default async function RecruitingLayout({
+export default function RecruitingLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  await requireArea("recruiting");
-  return children;
+  return <AreaGate area="recruiting">{children}</AreaGate>;
 }
