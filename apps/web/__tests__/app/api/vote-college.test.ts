@@ -66,13 +66,13 @@ vi.mock("@redshirt-sports/db/queries", () => ({
   getSportIdBySlug: mockGetSportIdBySlug,
   getPollBySportAndSlug: mockGetPollBySportAndSlug,
   isUserAssignedToPoll: mockIsUserAssignedToPoll,
-  hasVoterVoted: mockHasVoterVoted,
+  hasBallotForPollWeek: mockHasVoterVoted,
   resolveWeekIdForLegacyWeek: mockResolveWeekIdForLegacyWeek,
   getSchoolsBySanityIds: mockGetSchoolsBySanityIds,
   submitBallot: mockSubmitBallot,
   updateBallot: mockUpdateBallot,
   arePollRankingsPublished: mockArePollRankingsPublished,
-  getVoterBallots: mockGetVoterBallots,
+  getVoterBallotForPollWeek: mockGetVoterBallots,
   requireVotingSeasonInfo: mockRequireVotingSeasonInfo,
   PollWeekLockedError,
 }));
@@ -661,14 +661,29 @@ describe("GET /api/vote/college/[sport]/rankings/[division]", () => {
     expect(body.canEdit).toBe(false);
   });
 
-  it("treats a missing week as unpublished on GET", async () => {
-    mockGetVoterBallots.mockResolvedValue([sampleBallotEntry]);
+  it("reports no ballot and skips both reads when the week is missing on GET", async () => {
     mockResolveWeekIdForLegacyWeek.mockResolvedValue(null);
     const res = await GET(getRequest(), { params: voteParams() });
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body.canEdit).toBe(true);
+    expect(body.hasVoted).toBe(false);
+    expect(body.canEdit).toBe(false);
     expect(mockArePollRankingsPublished).not.toHaveBeenCalled();
+    expect(mockGetVoterBallots).not.toHaveBeenCalled();
+  });
+
+  it("uses the season's week id without resolving it again on GET", async () => {
+    mockRequireVotingSeasonInfo.mockResolvedValue({
+      ...seasonInfoInSeason,
+      weekId: TEST_WEEK_ID,
+    });
+    const res = await GET(getRequest(), { params: voteParams() });
+    expect(res.status).toBe(200);
+    expect(mockResolveWeekIdForLegacyWeek).not.toHaveBeenCalled();
+    expect(mockArePollRankingsPublished).toHaveBeenCalledWith({
+      pollId: TEST_POLL_ID,
+      weekId: TEST_WEEK_ID,
+    });
   });
 
   it("returns 404 when poll is not found on GET", async () => {

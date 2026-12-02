@@ -65,8 +65,8 @@ async function renderHistoryPage(
   const methodologyHref = rankingsMethodologyHref();
 
   const [years, latest] = await Promise.all([
-    getCachedPollHistoryYears(division),
-    getCachedLatestFinalRankings({ division }),
+    getCachedPollHistoryYears({ sport: sportParam, division }),
+    getCachedLatestFinalRankings({ sport, division }),
   ]);
 
   if (!years.length || !latest) {

@@ -189,7 +189,7 @@ describe("published-week lookups", () => {
       }),
     ).toBeUndefined();
     await expect(
-      getYearsThatHaveVotes({ division: FIXTURE_POLL_SLUG }),
+      getYearsThatHaveVotes({ division: FIXTURE_POLL_SLUG, sport: sport() }),
     ).resolves.toEqual([]);
 
     await publishWeek(0);
@@ -203,17 +203,33 @@ describe("published-week lookups", () => {
       year: FIXTURE_YEAR,
     });
     await expect(
-      getYearsThatHaveVotes({ division: FIXTURE_POLL_SLUG }),
+      getYearsThatHaveVotes({ division: FIXTURE_POLL_SLUG, sport: sport() }),
     ).resolves.toEqual([{ year: FIXTURE_YEAR, division: FIXTURE_POLL_SLUG }]);
     await expect(
       getWeeksThatHaveVotes({
         division: FIXTURE_POLL_SLUG,
+        sport: sport(),
         year: FIXTURE_YEAR,
       }),
     ).resolves.toEqual([{ week: 1 }, { week: 2 }]);
+    // Poll slugs repeat across sports; another sport's lists stay empty.
+    await expect(
+      getYearsThatHaveVotes({
+        division: FIXTURE_POLL_SLUG,
+        sport: `other-${sport()}`,
+      }),
+    ).resolves.toEqual([]);
     await expect(
       getWeeksThatHaveVotes({
         division: FIXTURE_POLL_SLUG,
+        sport: `other-${sport()}`,
+        year: FIXTURE_YEAR,
+      }),
+    ).resolves.toEqual([]);
+    await expect(
+      getWeeksThatHaveVotes({
+        division: FIXTURE_POLL_SLUG,
+        sport: sport(),
         year: FIXTURE_YEAR - 1,
       }),
     ).resolves.toEqual([]);

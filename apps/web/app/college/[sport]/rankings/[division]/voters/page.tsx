@@ -67,7 +67,7 @@ async function renderVotersPage({
   const sportLabel = sportNavLabel(sport, sport);
   const methodologyHref = rankingsMethodologyHref();
 
-  const latest = await getCachedLatestFinalRankings({ division });
+  const latest = await getCachedLatestFinalRankings({ sport, division });
   if (!latest) {
     notFound();
   }
