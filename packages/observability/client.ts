@@ -12,11 +12,12 @@ import {
   clientDenyUrls,
   clientIgnoreErrors,
 } from "./filters";
-import { keys } from "./keys";
 
 export const initializeSentry = (): ReturnType<typeof Sentry.init> =>
   Sentry.init({
-    dsn: keys().NEXT_PUBLIC_SENTRY_DSN,
+    // Read directly, not through `keys()`: that would put zod and env-nextjs in
+    // every page's first-load JS. The app's env.ts validates it at build.
+    dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
 
     dataCollection,
 

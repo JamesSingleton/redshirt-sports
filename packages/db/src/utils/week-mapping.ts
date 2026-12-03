@@ -1,4 +1,4 @@
-import { SEASON_TYPE_CODES } from "../schema";
+import { SEASON_TYPE_CODES } from "../season-type-codes";
 
 /** Legacy URL / storage week numbers still used at the app edge. */
 export const LEGACY_PRESEASON_WEEK = 0;
