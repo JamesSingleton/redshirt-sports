@@ -288,6 +288,13 @@
       "when": 1796231646435,
       "tag": "0040_staged_recruitments",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796255943960,
+      "tag": "0041_high_schools",
+      "breakpoints": true
     }
   ]
 }

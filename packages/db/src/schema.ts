@@ -1427,6 +1427,37 @@ const inList = (column: AnyPgColumn, values: readonly string[]) =>
 const hasSchool = (schoolId: AnyPgColumn, schoolName: AnyPgColumn) =>
   sql`(${schoolId} is not null or ${schoolName} is not null)`;
 
+/**
+ * A high school players attended, picked from a list instead of retyped on
+ * every player. Managed on the admin High schools page (add, edit, merge).
+ */
+export const highSchoolsTable = pgTable(
+  "high_schools",
+  {
+    id: identityId(),
+    name: text("name").notNull(),
+    city: text("city"),
+    state: text("state"),
+    ...requiredTimestamps,
+  },
+  (table) => [
+    check(
+      "high_schools_name_check",
+      sql`length(trim(${table.name})) between 1 and 120`,
+    ),
+    // One row per school: "Central High School" can exist once per town.
+    uniqueIndex("high_schools_name_city_state_unique").on(
+      sql`lower(${table.name})`,
+      sql`lower(coalesce(${table.city}, ''))`,
+      sql`lower(coalesce(${table.state}, ''))`,
+    ),
+    index("high_schools_name_trgm_index").using(
+      "gin",
+      sql`${table.name} extensions.gin_trgm_ops`,
+    ),
+  ],
+);
+
 /** A person. One row for life, across sports, schools, and recruitments. */
 export const playersTable = pgTable(
   "players",
@@ -1444,6 +1475,16 @@ export const playersTable = pgTable(
     nameSearch: text("name_search").notNull(),
     hometownCity: text("hometown_city"),
     hometownState: text("hometown_state"),
+    /** The high school they attended, from `high_schools`. */
+    highSchoolId: bigint("high_school_id", { mode: "number" }).references(
+      (): AnyPgColumn => highSchoolsTable.id,
+      { onDelete: "set null" },
+    ),
+    /**
+     * A copy of the linked high school's name, kept in step by every write
+     * that sets `high_school_id` (and by rename and merge), so the push, the
+     * duplicate checks and submissions read it without a join.
+     */
     highSchoolName: text("high_school_name"),
     hsGradYear: smallint("hs_grad_year"),
     /** Reserved. The site shows a silhouette while this is null. */
@@ -1470,6 +1511,7 @@ export const playersTable = pgTable(
       "gin",
       sql`${table.nameSearch} extensions.gin_trgm_ops`,
     ),
+    index("players_high_school_id_index").on(table.highSchoolId),
     index("players_pending_since_index")
       .on(table.pendingSince)
       .where(sql`${table.pendingSince} is not null`),

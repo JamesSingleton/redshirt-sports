@@ -5,6 +5,7 @@ export * from "./auto-publish";
 export * from "./brackets";
 export * from "./conferences";
 export * from "./games";
+export * from "./high-schools";
 export * from "./missed-ballots";
 export * from "./player-duplicates";
 export * from "./player-external-ids";

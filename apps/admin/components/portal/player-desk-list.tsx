@@ -77,6 +77,12 @@ async function DeskContent({
               </Button>
             </>
           ) : null}
+          <Button
+            variant="outline"
+            render={<Link href={`${desk.base}/high-schools`} />}
+          >
+            High schools
+          </Button>
           <Button render={<Link href={`${desk.base}/new`} />}>
             {desk.add}
           </Button>

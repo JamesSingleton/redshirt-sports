@@ -25,7 +25,7 @@ import {
   emptyEntry,
   entryPayload,
 } from "@/components/portal/entry-fields";
-import { TextField } from "@/components/portal/fields";
+import { HighSchoolPicker, TextField } from "@/components/portal/fields";
 import {
   type EntrySubmission,
   prefillFromSubmission,
@@ -39,6 +39,8 @@ export interface BioValue {
   suffix: string;
   hometownCity: string;
   hometownState: string;
+  /** A school on the list; null with a name means a new one to add on save. */
+  highSchoolId: number | null;
   highSchoolName: string;
   hsGradYear: string;
 }
@@ -49,6 +51,7 @@ export const EMPTY_BIO: BioValue = {
   suffix: "",
   hometownCity: "",
   hometownState: "",
+  highSchoolId: null,
   highSchoolName: "",
   hsGradYear: "",
 };
@@ -99,11 +102,21 @@ export function BioFields({
           value={value.hometownState}
           onChange={(hometownState) => set({ hometownState })}
         />
-        <TextField
-          label="High school"
-          className="w-64"
-          value={value.highSchoolName}
-          onChange={(highSchoolName) => set({ highSchoolName })}
+        <HighSchoolPicker
+          value={value}
+          hometown={{ city: value.hometownCity, state: value.hometownState }}
+          onChange={(school, picked) =>
+            set({
+              ...school,
+              // A picked school fills the hometown only where it's blank.
+              hometownCity:
+                value.hometownCity.trim() || picked?.city || value.hometownCity,
+              hometownState:
+                value.hometownState.trim() ||
+                picked?.state ||
+                value.hometownState,
+            })
+          }
         />
         {showClass ? (
           <TextField
