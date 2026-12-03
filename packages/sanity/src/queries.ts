@@ -777,30 +777,127 @@ export const queryArticlesBySportDivisionAndConferenceOldest =
   }
 `);
 
+/*
+ * Site search. `$q` is a `text::query()` string built by the site
+ * (`toTextQuery`): words, the last a prefix. "" matches everything, which is
+ * how a format-only search ("previews") lists every story of that format.
+ *
+ * Besides the story's own text, a story matches through what it is tagged
+ * with: its teams (by name, short name, abbreviation or nickname, so "ETSU"
+ * and "Keydets" work), conferences, tags, authors, and player labels. Each
+ * id list below is a subquery that doesn't depend on the post, per the
+ * no-`->`-in-filters rule.
+ */
+/** Every name a school goes by, `aliases` being the ones editors add ("Bucs"). */
+const schoolSearchNames = /* groq */ `[name, shortName, abbreviation, nickname, aliases[]]`;
+const searchSchoolIds = /* groq */ `*[_type == "school" && ${schoolSearchNames} match text::query($q)]._id`;
+const searchConferenceIds = /* groq */ `*[_type == "conference" && [name, shortName, abbreviation] match text::query($q)]._id`;
+const searchTagIds = /* groq */ `*[_type == "tag" && name match text::query($q)]._id`;
+const searchAuthorIds = /* groq */ `*[_type == "author" && name match text::query($q)]._id`;
+
+const searchMatch = /* groq */ `(
+  [title, excerpt] match text::query($q) ||
+  pt::text(body) match text::query($q) ||
+  array::intersects(teams[]._ref, ${searchSchoolIds}) ||
+  array::intersects(conferences[]._ref, ${searchConferenceIds}) ||
+  array::intersects(tags[]._ref, ${searchTagIds}) ||
+  array::intersects(authors[]._ref, ${searchAuthorIds}) ||
+  players[].ref match text::query($q)
+)`;
+
+/** Headline and tagged team count most; a passing mention in the body least. */
+const searchScore = /* groq */ `score(
+  boost(title match text::query($q), 8),
+  boost(array::intersects(teams[]._ref, ${searchSchoolIds}), 5),
+  boost(players[].ref match text::query($q), 4),
+  boost(excerpt match text::query($q), 3),
+  boost(array::intersects(conferences[]._ref, ${searchConferenceIds}), 2),
+  boost(array::intersects(tags[]._ref, ${searchTagIds}), 2),
+  boost(array::intersects(authors[]._ref, ${searchAuthorIds}), 2),
+  boost(pt::text(body) match text::query($q), 1)
+)`;
+
+/** `$storyType` "" for every format. */
 const searchFilter = /* groq */ `
   _type == "post" &&
   defined(publishedAt) &&
-  (title match "*" + $q + "*" || excerpt match "*" + $q + "*" || pt::text(body) match "*" + $q + "*")
+  ($storyType == "" || storyType == $storyType) &&
+  ${searchMatch}
 `;
 
-/** Search results: card fields only, best match first, newest breaking ties. */
+const searchResultFields = /* groq */ `
+  _id,
+  title,
+  excerpt,
+  publishedAt,
+  storyType,
+  "slug": slug.current,
+  ${postImageFragment},
+  "authors": authors[]->{ _id, name, "slug": slug.current },
+  "sportTitle": sport->title,
+  "sportSlug": sport->slug.current,
+`;
+
+/**
+ * Best matches by score, at most 72 (six pages). The site reranks them with
+ * recency (`rankSearchResults`) and pages through them itself.
+ */
 export const searchQuery = defineQuery(/* groq */ `
 {
-  "posts": *[${searchFilter}] | score(
-    boost(title match $q, 4),
-    boost(excerpt match $q, 3),
-    boost(pt::text(body) match $q, 2),
-  ) | order(_score desc, publishedAt desc)[$from...$to]{
-    _id,
-    title,
-    excerpt,
-    publishedAt,
-    "slug": slug.current,
-    ${postImageFragment},
-    "authors": authors[]->{ _id, name, "slug": slug.current },
-    "sport": sport->title,
+  "posts": *[${searchFilter}] | ${searchScore} | order(_score desc, publishedAt desc)[0...72]{
+    _score,
+    ${searchResultFields}
   },
   "totalPosts": count(*[${searchFilter}])
+}
+`);
+
+/** Every match, newest first, one page at a time. */
+export const searchNewestQuery = defineQuery(/* groq */ `
+{
+  "posts": *[${searchFilter}] | order(publishedAt desc)[$from...$to]{
+    ${searchResultFields}
+  },
+  "totalPosts": count(*[${searchFilter}])
+}
+`);
+
+/**
+ * What search shows above stories: pages editors pinned to keywords
+ * (`searchShortcut`), teams, and writers. Team order puts an exact
+ * abbreviation or alias ("VMI", "ETSU") ahead of a school that only shares a
+ * word with the search. The site then lifts a team whose name is exactly
+ * the search (`rankTeams`).
+ */
+export const searchEntitiesQuery = defineQuery(/* groq */ `
+{
+  "shortcuts": *[_type == "searchShortcut" && defined(path) && keywords[] match text::query($q)] | order(title asc)[0...3]{
+    _id,
+    title,
+    description,
+    path,
+  },
+  "teams": *[_type == "school" && defined(slug.current) && ${schoolSearchNames} match text::query($q)] | score(
+    boost([abbreviation, aliases[]] match text::query($q), 6),
+    boost([name, shortName] match text::query($q), 4),
+    boost(nickname match text::query($q), 2)
+  ) | order(_score desc, name asc)[0...8]{
+    _id,
+    name,
+    shortName,
+    abbreviation,
+    nickname,
+    aliases,
+    "slug": slug.current,
+    ${schoolImageFragment},
+    "conference": conferenceAffiliations[0].conference->{ name, shortName },
+  },
+  "people": *[_type == "author" && archived != true && defined(slug.current) && name match text::query($q)] | order(name asc)[0...4]{
+    _id,
+    name,
+    "slug": slug.current,
+    ${authorListImageFragment},
+  },
 }
 `);
 
@@ -1148,25 +1245,19 @@ export const schoolsByIdsQuery = groq`
 }
 `;
 
-export const postsSearchQuery = groq`
-*[_type == 'post' && (
-  title match "*" + $q + "*" ||
-  excerpt match "*" + $q + "*" ||
-  pt::text(body) match "*" + $q + "*" ||
-  authors[]->name match "*" + $q + "*" ||
-  conferences[]->name match "*" + $q + "*"
-)] | score(
-  boost(title match "*" + $q + "*", 5),
-  boost(excerpt match "*" + $q + "*", 3),
-  boost(pt::text(body) match "*" + $q + "*", 2),
-) | order(_score desc, publishedAt desc)[0...5]{
+/**
+ * Header typeahead: the same matching and scoring as `searchQuery`. Takes 20
+ * so the field can rerank by recency and show the best few.
+ */
+export const postsSearchQuery = defineQuery(/* groq */ `
+*[_type == "post" && defined(publishedAt) && ${searchMatch}] | ${searchScore} | order(_score desc, publishedAt desc)[0...20]{
   _id,
   title,
   _score,
   "slug": slug.current,
   publishedAt,
-  excerpt
-}`;
+  "sportTitle": sport->title
+}`);
 
 export const schoolsForVotesQuery = groq`*[_type == "school" && _id in $schoolIds]{
     _id,

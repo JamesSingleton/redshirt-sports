@@ -70,6 +70,16 @@ export const school = defineType({
       type: "string",
       group: GROUP.MAIN_CONTENT,
     }),
+    defineField({
+      name: "aliases",
+      title: "Also known as",
+      description:
+        "Other names fans search for, e.g. ETSU, Bucs, East Tennessee. Site search finds the school by these.",
+      type: "array",
+      of: [{ type: "string" }],
+      options: { layout: "tags" },
+      group: GROUP.MAIN_CONTENT,
+    }),
     documentSlugField("school", {
       group: GROUP.MAIN_CONTENT,
       title: "Team URL",

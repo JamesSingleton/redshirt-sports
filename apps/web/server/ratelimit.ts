@@ -47,3 +47,15 @@ export const portalSchoolSearchRatelimit = new Ratelimit({
   analytics: true,
   prefix: "@upstash/ratelimit/portal-school-search",
 });
+
+/**
+ * Site search's typeahead: 120 requests a minute per IP. A fast typist sends
+ * one every few hundred milliseconds; a script paging through every player
+ * hits the cap.
+ */
+export const searchRatelimit = new Ratelimit({
+  redis,
+  limiter: Ratelimit.slidingWindow(120, "60 s"),
+  analytics: true,
+  prefix: "@upstash/ratelimit/search",
+});

@@ -5,6 +5,7 @@ import {
   AutocompleteClear as AutocompleteClearPrimitive,
   AutocompleteContent as AutocompleteContentPrimitive,
   AutocompleteEmpty as AutocompleteEmptyPrimitive,
+  AutocompleteGroupLabel as AutocompleteGroupLabelPrimitive,
   AutocompleteInput as AutocompleteInputPrimitive,
   AutocompleteItem as AutocompleteItemPrimitive,
   AutocompleteList as AutocompleteListPrimitive,
@@ -127,6 +128,21 @@ function AutocompleteStatus({
   );
 }
 
+function AutocompleteGroupLabel({
+  className,
+  ...props
+}: WithClassName<ComponentProps<typeof AutocompleteGroupLabelPrimitive>>) {
+  return (
+    <AutocompleteGroupLabelPrimitive
+      className={cn(
+        "px-4 pt-3 pb-1 font-semibold text-muted-foreground text-xs uppercase tracking-wide",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
 export { useAsyncOptions } from "@ui-sdk/react/async-options";
 export {
   Autocomplete,
@@ -138,6 +154,7 @@ export {
   AutocompleteClear,
   AutocompleteContent,
   AutocompleteEmpty,
+  AutocompleteGroupLabel,
   AutocompleteInput,
   AutocompleteItem,
   AutocompleteList,
