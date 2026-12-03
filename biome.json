@@ -54,7 +54,11 @@
         "useKeyWithClickEvents": "off",
         "noStaticElementInteractions": "off",
         "useSemanticElements": "off",
-        "useAriaPropsSupportedByRole": "off"
+        "useAriaPropsSupportedByRole": "off",
+        "noLabelWithoutControl": {
+          "level": "error",
+          "options": { "inputComponents": ["Radio", "Checkbox"] }
+        }
       },
       "style": {
         "noNonNullAssertion": "off"

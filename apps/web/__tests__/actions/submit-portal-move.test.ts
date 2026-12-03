@@ -5,6 +5,7 @@ const {
   mockCreate,
   mockCapture,
   mockHeaders,
+  mockLookup,
 } = vi.hoisted(() => ({
   mockPublic: vi.fn(),
   mockBotId: vi.fn(),
@@ -12,6 +13,7 @@ const {
   mockCreate: vi.fn(),
   mockCapture: vi.fn(),
   mockHeaders: vi.fn(),
+  mockLookup: vi.fn(),
 }));
 
 vi.mock("@/lib/portal-data", () => ({ portalIsPublic: mockPublic }));
@@ -21,12 +23,12 @@ vi.mock("@/server/ratelimit", () => ({
 }));
 vi.mock("@redshirt-sports/db/queries", () => ({
   createPlayerSubmission: mockCreate,
+  lookupSubmissionSchools: mockLookup,
 }));
 vi.mock("@sentry/nextjs", () => ({ captureException: mockCapture }));
 vi.mock("next/headers", () => ({ headers: mockHeaders }));
 
 import { submitPortalMove } from "@/actions/submit-portal-move";
-import { SUBMIT_FIELDS } from "@/lib/portal-submit";
 
 const valid = {
   submitterRole: "coach",
@@ -40,15 +42,8 @@ const valid = {
   destinationSchool: "Boise State",
 };
 
-function form(values: Record<string, string>) {
-  const data = new FormData();
-  for (const [key, value] of Object.entries(values)) data.set(key, value);
-  return data;
-}
-
-const idle = { status: "idle" as const };
-const submit = (values: Record<string, string> = valid) =>
-  submitPortalMove(idle, form(values));
+const submit = (values: Record<string, unknown> = valid) =>
+  submitPortalMove(values);
 
 describe("submitPortalMove", () => {
   beforeEach(() => {
@@ -56,6 +51,7 @@ describe("submitPortalMove", () => {
     mockBotId.mockResolvedValue({ isBot: false });
     mockLimit.mockResolvedValue({ success: true });
     mockCreate.mockResolvedValue({ id: 1 });
+    mockLookup.mockResolvedValue({ schools: new Map(), highSchool: null });
     mockHeaders.mockResolvedValue(
       new Headers({ "x-forwarded-for": "203.0.113.7, 10.0.0.1" }),
     );
@@ -73,7 +69,7 @@ describe("submitPortalMove", () => {
       submitterName: "Test Coach",
       submitterEmail: "coach@example.test",
       payload: {
-        v: 2,
+        v: 3,
         type: "move",
         playerFirstName: "Test",
         playerLastName: "Player",
@@ -102,12 +98,11 @@ describe("submitPortalMove", () => {
     expect(result).toMatchObject({
       status: "error",
       message: expect.stringContaining("couldn't verify"),
-      values: { playerLastName: "Player" },
     });
     expect(mockCreate).not.toHaveBeenCalled();
   });
 
-  it("returns a message per field and keeps what they typed", async () => {
+  it("returns a message per field", async () => {
     const result = await submit({
       ...valid,
       submitterEmail: "nope",
@@ -122,7 +117,6 @@ describe("submitPortalMove", () => {
         destinationSchool: "Which school did they commit to?",
         link: "The link must start with https://",
       },
-      values: { submitterEmail: "nope", playerFirstName: "Test" },
     });
     // Only the first message for a field.
     const empty = await submit({});
@@ -132,16 +126,95 @@ describe("submitPortalMove", () => {
     expect(mockCreate).not.toHaveBeenCalled();
   });
 
-  it("caps how much of each field it echoes back", async () => {
-    // An invalid submission echoes what was typed, trimmed to 1,000 characters.
+  it("refuses anything but an object", async () => {
+    for (const input of [null, "text", ["a"], 4]) {
+      expect((await submitPortalMove(input)).status).toBe("error");
+    }
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it("can't be sent as an older version to skip today's checks", async () => {
+    const result = await submit({ ...valid, v: 1, position: "Point guard" });
+    expect(result.errors?.position).toBe("Pick a position for the sport.");
+  });
+
+  it("stores the details and drops fields it doesn't know", async () => {
+    await submit({
+      ...valid,
+      classYear: "JR",
+      heightIn: "74",
+      isGradTransfer: true,
+      matchedPlayerId: 7,
+      status: "accepted",
+    });
+    const payload = mockCreate.mock.calls[0]![0].payload;
+    expect(payload).toMatchObject({
+      classYear: "JR",
+      heightIn: 74,
+      isGradTransfer: true,
+    });
+    expect(payload).not.toHaveProperty("matchedPlayerId");
+    expect(payload).not.toHaveProperty("status");
+  });
+
+  it("takes picked schools' names from our lists, not the browser", async () => {
+    mockLookup.mockResolvedValue({
+      schools: new Map([
+        ["school-montana", "University of Montana"],
+        ["school-boise", "Boise State University"],
+      ]),
+      highSchool: { id: 12, name: "Bishop Gorman" },
+    });
+    await submit({
+      ...valid,
+      currentSchoolId: "school-montana",
+      currentSchool: "<script>",
+      destinationSchoolId: "school-boise",
+      highSchoolId: "12",
+      highSchool: "Anything",
+    });
+    expect(mockLookup).toHaveBeenCalledWith({
+      schoolIds: ["school-montana", "school-boise"],
+      highSchoolId: 12,
+    });
+    expect(mockCreate.mock.calls[0]![0].payload).toMatchObject({
+      currentSchool: "University of Montana",
+      destinationSchool: "Boise State University",
+      highSchool: "Bishop Gorman",
+    });
+  });
+
+  it("refuses a school id we don't have, and adds nothing", async () => {
     const result = await submit({
       ...valid,
-      submitterEmail: "",
-      note: "x".repeat(5000),
+      currentSchoolId: "made-up",
+      destinationSchoolId: "also-made-up",
+      highSchoolId: "999",
     });
-    expect(result.values?.note).toHaveLength(1000);
-    // Every field the form has is echoed.
-    expect(Object.keys(result.values ?? {})).toEqual([...SUBMIT_FIELDS]);
+    expect(result).toMatchObject({
+      status: "error",
+      errors: {
+        currentSchool: "Pick the school again.",
+        destinationSchool: "Pick the school again.",
+        highSchool: "Pick the high school again.",
+      },
+    });
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it("keeps a typed school that isn't on our lists as text", async () => {
+    await submit({
+      ...valid,
+      currentSchool: "Carroll College",
+      highSchool: "Helena High",
+    });
+    expect(mockCreate.mock.calls[0]![0].payload).toMatchObject({
+      currentSchool: "Carroll College",
+      highSchool: "Helena High",
+    });
+    expect(mockCreate.mock.calls[0]![0].payload).not.toHaveProperty(
+      "highSchoolId",
+    );
   });
 
   it("rate limits by IP and by email", async () => {
@@ -172,7 +245,6 @@ describe("submitPortalMove", () => {
     expect(await submit()).toMatchObject({
       status: "error",
       message: "Something went wrong on our end. Please try again.",
-      values: { playerLastName: "Player" },
     });
     expect(mockCapture).toHaveBeenCalled();
   });
@@ -184,12 +256,5 @@ describe("submitPortalMove", () => {
       message: "Submissions aren't open yet.",
     });
     expect(mockBotId).not.toHaveBeenCalled();
-  });
-
-  it("ignores non-text form values", async () => {
-    const data = form(valid);
-    data.set("note", new Blob(["file"]));
-    expect((await submitPortalMove(idle, data)).status).toBe("sent");
-    expect(mockCreate.mock.calls[0]![0].payload.note).toBeUndefined();
   });
 });

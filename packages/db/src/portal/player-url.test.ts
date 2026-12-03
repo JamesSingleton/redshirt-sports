@@ -90,7 +90,7 @@ describe("classes and positions", () => {
       "RS-SR",
       "GR",
     ]);
-    expect(playerClassLabel("RS-SO")).toBe("Redshirt sophomore");
+    expect(playerClassLabel("RS-SO")).toBe("Redshirt Sophomore");
     expect(playerClassLabel("XX")).toBeNull();
   });
 

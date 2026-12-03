@@ -23,7 +23,7 @@ export default function SubmitPortalMovePage() {
   if (!portalIsPublic()) notFound();
   return (
     <div className="max-w-site mx-auto px-4 pt-6 pb-12 lg:px-6">
-      <div className="max-w-2xl">
+      <div className="max-w-3xl">
         <nav
           className="text-muted-foreground flex items-center gap-1 text-xs"
           aria-label="Breadcrumb"
@@ -46,7 +46,14 @@ export default function SubmitPortalMovePage() {
         <p className="text-muted-foreground mt-3 mb-8 text-sm">
           Entered the portal, committed somewhere, or decided to stay? Tell us
           here. An editor checks every submission before anything appears on the
-          site, so it won&apos;t show up right away.
+          site, so it won&apos;t show up right away. Rather email? Write to{" "}
+          <a
+            href="mailto:transferportal@redshirtsports.com"
+            className="text-foreground underline underline-offset-4"
+          >
+            transferportal@redshirtsports.com
+          </a>
+          .
         </p>
         <SubmitForm />
       </div>

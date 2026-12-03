@@ -70,6 +70,36 @@ const inbox = (
 describe("submission inbox", () => {
   afterEach(() => vi.clearAllMocks());
 
+  it("shows the details a version 3 report adds", () => {
+    const detailed = moveSubmissionSchema.parse({
+      ...payload,
+      currentSchoolId: "school-unr",
+      currentSchool: "University of Nevada, Reno",
+      classYear: "RS-SO",
+      heightIn: "74",
+      weightLb: "215",
+      highSchool: "Bishop Gorman",
+      highSchoolId: "3",
+      hometownCity: "Las Vegas",
+      hometownState: "NV",
+      espnUrl: "https://www.espn.com/college-football/player/_/id/4567/test",
+    });
+    render(
+      <SubmissionInboxList
+        inbox={inbox([submission({ payload: detailed })])}
+      />,
+    );
+    expect(screen.getByText("University of Nevada, Reno")).toBeInTheDocument();
+    expect(screen.getByText("Redshirt Sophomore")).toBeInTheDocument();
+    expect(screen.getByText("6′ 2″")).toBeInTheDocument();
+    expect(screen.getByText("215 lb")).toBeInTheDocument();
+    expect(screen.getByText("Las Vegas, NV")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /espn\.com/ })).toHaveAttribute(
+      "rel",
+      "noopener noreferrer nofollow",
+    );
+  });
+
   it("shows what was reported and who sent it", () => {
     render(<SubmissionInboxList inbox={inbox([submission()])} />);
     const card = screen
@@ -78,7 +108,10 @@ describe("submission inbox", () => {
     expect(
       within(card).getByText("Committed to a new school"),
     ).toBeInTheDocument();
-    expect(within(card).getByText("Boise State")).toBeInTheDocument();
+    // A typed school is flagged for the editor to check.
+    expect(
+      within(card).getByText("Boise State (typed, not on our list)"),
+    ).toBeInTheDocument();
     expect(
       within(card).getByText(/Test Coach \(A coach\)/),
     ).toBeInTheDocument();
@@ -253,6 +286,61 @@ describe("prefilling the entry form from a submission", () => {
     });
     // A commitment's date isn't when they entered.
     expect(entry.enteredAt).not.toBe("2026-01-15T12:00");
+  });
+
+  it("fills the details a version 3 report adds", () => {
+    const detailed = moveSubmissionSchema.parse({
+      ...payload,
+      move: "announced",
+      currentSchoolId: "school-unr",
+      currentSchool: "University of Nevada, Reno",
+      position: "QB",
+      classYear: "JR",
+      eligibilityYears: "2",
+      isGradTransfer: true,
+      heightIn: "74",
+      weightLb: "215",
+      playerSuffix: "Jr.",
+      highSchool: "Bishop Gorman",
+      highSchoolId: "3",
+      hometownCity: "Las Vegas",
+      hometownState: "NV",
+      hsGradYear: "2023",
+      espnUrl: "https://www.espn.com/college-football/player/_/id/4567/test",
+    });
+    const filled = prefillFromSubmission(
+      { ...from, payload: detailed },
+      sports,
+      EMPTY_BIO,
+    );
+    expect(filled.bio).toMatchObject({
+      suffix: "Jr.",
+      hometownCity: "Las Vegas",
+      hometownState: "NV",
+      highSchoolId: 3,
+      highSchoolName: "Bishop Gorman",
+      hsGradYear: "2023",
+    });
+    expect(filled.entry).toMatchObject({
+      origin: { schoolId: "school-unr", label: "University of Nevada, Reno" },
+      staged: true,
+      enteredAt: "2026-01-15T12:00",
+      classAtEntry: "JR",
+      eligibilityYears: "2",
+      isGradTransfer: true,
+      position: "QB",
+      heightIn: "74",
+      weightLb: "215",
+    });
+    expect(filled.espnLink).toBe(detailed.espnUrl);
+  });
+
+  it("leaves out an old typed position the picker can't show", () => {
+    const old = { ...payload, v: 1 as const, position: "Point guard-ish" };
+    expect(
+      prefillFromSubmission({ ...from, payload: old }, sports, EMPTY_BIO).entry
+        .position,
+    ).toBe("");
   });
 
   it("dates the entry from an 'entered' report, and copes with gaps", () => {

@@ -11,7 +11,7 @@ import {
 import { cn } from "@redshirt-sports/ui/lib/utils";
 import { format } from "date-fns";
 import { ChevronDownIcon, XIcon } from "lucide-react";
-import { useState } from "react";
+import { type ComponentProps, useState } from "react";
 
 /*
  * shadcn's date-and-time picker composition: a Calendar in a Popover for the
@@ -34,19 +34,34 @@ type DayPopoverProps = {
   onPick: (day: string | null) => void;
   label: string;
   disabled?: boolean;
+  /** Earliest and latest days that can be picked, "2026-11-28". */
+  min?: string;
+  max?: string;
+  /** Extra props for the trigger, such as `aria-invalid`. */
+  triggerProps?: ComponentProps<typeof PopoverTrigger>;
 };
 
-function DayPopover({ day, onPick, label, disabled }: DayPopoverProps) {
+function DayPopover({
+  day,
+  onPick,
+  label,
+  disabled,
+  min,
+  max,
+  triggerProps,
+}: DayPopoverProps) {
   const [open, setOpen] = useState(false);
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
+        {...triggerProps}
         aria-label={label}
         disabled={disabled}
         className={cn(
           buttonVariants({ variant: "outline" }),
           "w-36 justify-between font-normal",
           !day && "text-muted-foreground",
+          "aria-invalid:border-destructive",
         )}
       >
         {day ? dayLabel(day) : "Pick a date"}
@@ -55,6 +70,8 @@ function DayPopover({ day, onPick, label, disabled }: DayPopoverProps) {
       <PopoverContent className="w-auto overflow-hidden p-0" align="start">
         <Calendar
           value={day}
+          min={min}
+          max={max}
           onValueChange={(next) => {
             setOpen(false);
             onPick(typeof next === "string" ? next : null);
@@ -96,6 +113,11 @@ type DatePickerProps = {
   clearable?: boolean;
   disabled?: boolean;
   className?: string;
+  /** Earliest and latest days that can be picked, "2026-11-28". */
+  min?: string;
+  max?: string;
+  /** Extra props for the button that opens the calendar, such as `aria-invalid`. */
+  triggerProps?: ComponentProps<typeof PopoverTrigger>;
 };
 
 /** shadcn's date picker: a Calendar in a Popover. */
@@ -106,12 +128,18 @@ export function DatePicker({
   clearable = true,
   disabled,
   className,
+  min,
+  max,
+  triggerProps,
 }: DatePickerProps) {
   const day = parseDay(value);
   return (
     <div className={cn("flex items-center gap-2", className)}>
       <DayPopover
         day={day}
+        min={min}
+        max={max}
+        triggerProps={triggerProps}
         // Clicking the picked day again deselects it; a required field keeps it.
         onPick={(next) => (next || clearable ? onChange(next) : undefined)}
         label={label}
