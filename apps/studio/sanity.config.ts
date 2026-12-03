@@ -163,6 +163,7 @@ export default defineConfig({
             "collection",
             "legal",
             "redirect",
+            "searchShortcut",
             "advertisement",
             "tag",
             "sport",

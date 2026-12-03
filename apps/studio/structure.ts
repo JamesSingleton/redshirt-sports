@@ -9,6 +9,7 @@ import { EditIcon } from "@sanity/icons/Edit";
 import { HomeIcon } from "@sanity/icons/Home";
 import { LinkIcon } from "@sanity/icons/Link";
 import { RedoIcon } from "@sanity/icons/Redo";
+import { SearchIcon } from "@sanity/icons/Search";
 import { SplitVerticalIcon } from "@sanity/icons/SplitVertical";
 import { StackCompactIcon } from "@sanity/icons/StackCompact";
 import { TagIcon } from "@sanity/icons/Tag";
@@ -509,6 +510,13 @@ export const structure = async (
       S.divider().title("Site"),
       sortedTypeList(S, "legal", "Legal documents", GavelIcon, TITLE_ASC),
       S.documentTypeListItem("redirect").title("Redirects").icon(RedoIcon),
+      sortedTypeList(
+        S,
+        "searchShortcut",
+        "Search shortcuts",
+        SearchIcon,
+        TITLE_ASC,
+      ),
       S.listItem()
         .id("site-configuration")
         .title("Site configuration")

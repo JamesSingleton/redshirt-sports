@@ -11,6 +11,7 @@ import { navbar } from "./navbar";
 import { post } from "./post";
 import { redirect } from "./redirect";
 import { school } from "./school";
+import { searchShortcut } from "./search-shortcut";
 import { settings } from "./settings";
 import { sport } from "./sport";
 import { sportSubgrouping } from "./sport-subgrouping";
@@ -29,6 +30,7 @@ export const documents = [
   post,
   redirect,
   school,
+  searchShortcut,
   sport,
   sportSubgrouping,
   tag,
