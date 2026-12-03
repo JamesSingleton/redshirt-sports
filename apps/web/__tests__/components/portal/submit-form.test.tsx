@@ -103,6 +103,20 @@ describe("report a move form", { timeout: 30_000 }, () => {
     expect(screen.getByText("Pick what happened.")).toBeInTheDocument();
     expect(screen.getByText("Pick a sport.")).toBeInTheDocument();
     expect(heading("The move")).toBeInTheDocument();
+    // Answering a question clears its message right away.
+    await user.click(
+      screen.getByRole("radio", { name: /Entered the transfer portal/ }),
+    );
+    expect(
+      screen.queryByText("Pick what happened.", {
+        selector: "[data-slot=field-error]",
+      }),
+    ).toBeNull();
+    expect(
+      screen.getByText("Pick a sport.", {
+        selector: "[data-slot=field-error]",
+      }),
+    ).toBeInTheDocument();
 
     await fillMove(/Entered the transfer portal/);
     await next();
@@ -115,11 +129,27 @@ describe("report a move form", { timeout: 30_000 }, () => {
       "true",
     );
     expect(
-      screen.getByText("The player's first name is required."),
+      screen.getByText("The player's first name is required.", {
+        selector: "[data-slot=field-error]",
+      }),
+    ).toBeInTheDocument();
+    await user.type(screen.getByLabelText("First name"), "Test");
+    expect(screen.getByLabelText("First name")).not.toHaveAttribute(
+      "aria-invalid",
+    );
+    expect(
+      screen.queryByText("The player's first name is required.", {
+        selector: "[data-slot=field-error]",
+      }),
+    ).toBeNull();
+    expect(
+      screen.getByText("The player's last name is required.", {
+        selector: "[data-slot=field-error]",
+      }),
     ).toBeInTheDocument();
 
     // Skipped optional steps say so on the review.
-    await fillPlayer();
+    await user.type(screen.getByLabelText("Last name"), "Player");
     await next();
     await pick(/Current school/, "Nevada", /University of Nevada, Reno/);
     await next();
