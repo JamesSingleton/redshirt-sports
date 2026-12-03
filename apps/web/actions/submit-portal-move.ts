@@ -4,19 +4,17 @@ import {
   moveSubmissionSchema,
   submitterSchema,
 } from "@redshirt-sports/db/portal";
-import { createPlayerSubmission } from "@redshirt-sports/db/queries";
+import {
+  createPlayerSubmission,
+  lookupSubmissionSchools,
+} from "@redshirt-sports/db/queries";
 import * as Sentry from "@sentry/nextjs";
 
 import { portalIsPublic } from "@/lib/portal-data";
-import {
-  SUBMIT_FIELDS,
-  type SubmitField,
-  type SubmitState,
-} from "@/lib/portal-submit";
+import type { SubmitField, SubmitState } from "@/lib/portal-submit";
 import {
   BOT_MESSAGE,
   fieldErrors,
-  formText,
   isBot,
   LIMIT_MESSAGE,
   SENT_MESSAGE,
@@ -26,52 +24,82 @@ import {
 
 const SENT: SubmitState = { status: "sent", message: SENT_MESSAGE };
 
+const FIX: SubmitState["message"] = "Please fix the highlighted fields.";
+
 /**
- * The public "report a move" form. Nothing here touches players or the
- * tracker: a submission lands in an inbox for an editor to check and enter.
+ * The public "report a move" form. Nothing here touches players, schools or
+ * the tracker: a submission lands in an inbox for an editor to check and
+ * enter.
  *
  * In order: a honeypot (bots that fill every field get a fake thank-you),
- * BotID, validation, then rate limits by IP and by email.
+ * BotID, validation, rate limits by IP and by email, then the picked schools
+ * are checked against our lists.
  */
-export async function submitPortalMove(
-  _previous: SubmitState,
-  formData: FormData,
-): Promise<SubmitState> {
+export async function submitPortalMove(input: unknown): Promise<SubmitState> {
   if (!portalIsPublic()) {
     return { status: "error", message: "Submissions aren't open yet." };
   }
-
-  const values = Object.fromEntries(
-    SUBMIT_FIELDS.map((field) => [field, formText(formData, field)]),
-  ) as Record<SubmitField, string>;
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    return { status: "error", message: FIX };
+  }
+  const values = input as Record<string, unknown>;
 
   // Hidden from people; only a script fills it in.
-  if (formText(formData, "website")) return SENT;
+  if (typeof values.website === "string" && values.website.trim()) return SENT;
 
-  if (await isBot()) {
-    return { status: "error", message: BOT_MESSAGE, values };
-  }
+  if (await isBot()) return { status: "error", message: BOT_MESSAGE };
 
   const submitter = submitterSchema.safeParse(values);
-  const payload = moveSubmissionSchema.safeParse({ ...values, type: "move" });
+  // Always the current version: an older one would skip today's checks.
+  const payload = moveSubmissionSchema.safeParse({
+    ...values,
+    v: 3,
+    type: "move",
+  });
   if (!submitter.success || !payload.success) {
     return {
       status: "error",
-      message: "Please fix the highlighted fields.",
+      message: FIX,
       errors: fieldErrors<SubmitField>(submitter.error, payload.error),
-      values,
     };
   }
 
   if (!(await withinLimits(submitter.data.submitterEmail))) {
-    return { status: "error", message: LIMIT_MESSAGE, values };
+    return { status: "error", message: LIMIT_MESSAGE };
   }
 
   try {
-    await createPlayerSubmission({ ...submitter.data, payload: payload.data });
+    const data = { ...payload.data };
+    // A picked school is only an id: take its name from our list. An id we
+    // don't have is refused, never added.
+    const found = await lookupSubmissionSchools({
+      schoolIds: [data.currentSchoolId, data.destinationSchoolId].filter(
+        (id): id is string => Boolean(id),
+      ),
+      highSchoolId: data.highSchoolId,
+    });
+    const errors: Partial<Record<SubmitField, string>> = {};
+    if (data.currentSchoolId) {
+      const name = found.schools.get(data.currentSchoolId);
+      if (name) data.currentSchool = name;
+      else errors.currentSchool = "Pick the school again.";
+    }
+    if (data.destinationSchoolId) {
+      const name = found.schools.get(data.destinationSchoolId);
+      if (name) data.destinationSchool = name;
+      else errors.destinationSchool = "Pick the school again.";
+    }
+    if (data.highSchoolId) {
+      if (found.highSchool) data.highSchool = found.highSchool.name;
+      else errors.highSchool = "Pick the high school again.";
+    }
+    if (Object.keys(errors).length > 0) {
+      return { status: "error", message: FIX, errors };
+    }
+    await createPlayerSubmission({ ...submitter.data, payload: data });
   } catch (error) {
     Sentry.captureException(error);
-    return { status: "error", message: SERVER_MESSAGE, values };
+    return { status: "error", message: SERVER_MESSAGE };
   }
   return SENT;
 }

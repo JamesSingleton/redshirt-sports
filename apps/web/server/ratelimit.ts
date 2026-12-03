@@ -35,3 +35,15 @@ export const portalSubmissionRatelimit = new Ratelimit({
   analytics: true,
   prefix: "@upstash/ratelimit/portal-submission",
 });
+
+/**
+ * The school searches behind the "report a move" form's pickers: 60 a minute
+ * per IP. Read-only and small, but public, so a script can't page through
+ * every school.
+ */
+export const portalSchoolSearchRatelimit = new Ratelimit({
+  redis,
+  limiter: Ratelimit.slidingWindow(60, "60 s"),
+  analytics: true,
+  prefix: "@upstash/ratelimit/portal-school-search",
+});

@@ -11,6 +11,7 @@ import {
 } from "@redshirt-sports/ui/components/alert-dialog";
 import { Button } from "@redshirt-sports/ui/components/button";
 import { Input } from "@redshirt-sports/ui/components/input";
+import { SearchPicker } from "@redshirt-sports/ui/components/search-picker";
 import {
   Table,
   TableBody,
@@ -31,7 +32,6 @@ import {
   saveHighSchool,
 } from "@/actions/portal";
 import { TextField } from "@/components/portal/fields";
-import { SearchPicker } from "@/components/portal/school-pickers";
 
 type School = HighSchoolsPage["schools"][number];
 type Found = Awaited<ReturnType<typeof findHighSchools>>[number];

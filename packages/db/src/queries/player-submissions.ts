@@ -1,4 +1,4 @@
-import { and, desc, eq, lt, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, lt, sql } from "drizzle-orm";
 
 import { primaryDb as db } from "../client";
 import type { PlayerSubmissionStatus } from "../portal/constants";
@@ -8,8 +8,10 @@ import {
   submissionPayloadSchema,
 } from "../portal/submission";
 import {
+  highSchoolsTable,
   playerSportsTable,
   playerSubmissionsTable,
+  schoolsTable,
   sportsTable,
   usersTable,
 } from "../schema";
@@ -35,6 +37,44 @@ export async function createPlayerSubmission(
     .returning({ id: playerSubmissionsTable.id });
   if (!row) throw new Error("Submission insert returned no row.");
   return row;
+}
+
+/**
+ * The schools a public form picked from our lists, as we have them: the form
+ * sends only ids, so their names come from here, never from the browser.
+ * Ids that aren't on file are left out. Read-only: a submission never adds
+ * a school.
+ */
+export async function lookupSubmissionSchools(input: {
+  schoolIds: string[];
+  highSchoolId?: number;
+}) {
+  const ids = [...new Set(input.schoolIds)].slice(0, 4);
+  const [schools, highSchools] = await Promise.all([
+    ids.length > 0
+      ? db
+          .select({
+            id: schoolsTable.id,
+            name: sql<string>`coalesce(${schoolsTable.name}, ${schoolsTable.shortName})`,
+          })
+          .from(schoolsTable)
+          .where(inArray(schoolsTable.id, ids))
+      : [],
+    input.highSchoolId
+      ? db
+          .select({ id: highSchoolsTable.id, name: highSchoolsTable.name })
+          .from(highSchoolsTable)
+          .where(eq(highSchoolsTable.id, input.highSchoolId))
+      : [],
+  ]);
+  return {
+    schools: new Map(
+      schools
+        .filter((school) => school.name)
+        .map((school) => [school.id, school.name]),
+    ),
+    highSchool: highSchools[0] ?? null,
+  };
 }
 
 const inboxColumns = {

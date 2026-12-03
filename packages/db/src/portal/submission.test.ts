@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   filmSubmissionSchema,
+  moveSubmissionRules,
   submissionPayloadSchema,
   submitterSchema,
 } from "./submission";
@@ -39,7 +40,7 @@ describe("submission payload", () => {
         note: "  ",
       }),
     ).toEqual({
-      v: 2,
+      v: 3,
       type: "move",
       playerFirstName: "Test",
       playerLastName: "Player",
@@ -117,6 +118,100 @@ describe("submission payload", () => {
     expect(issues({ ...base, playerLastName: "x".repeat(81) })).toHaveProperty(
       "playerLastName",
     );
+  });
+});
+
+describe("version 3 details", () => {
+  const full = {
+    ...base,
+    type: "move",
+    move: "committed",
+    playerSuffix: "Jr.",
+    position: "QB",
+    classYear: "RS-SO",
+    eligibilityYears: "2",
+    isGradTransfer: false,
+    heightIn: "74",
+    weightLb: "205",
+    jerseyNumber: "7",
+    espnUrl:
+      "https://www.espn.com/college-football/player/_/id/4567/test-player",
+    currentSchoolId: "school-montana",
+    destinationSchoolId: "school-vmi",
+    destinationSchool: "VMI",
+    highSchoolId: "12",
+    highSchool: "Bishop Gorman",
+    hometownCity: "Las Vegas",
+    hometownState: "NV",
+    hsGradYear: "2023",
+    filmUrl: "https://www.hudl.com/video/3/123/abc",
+  };
+
+  it("turns typed numbers into numbers", () => {
+    expect(submissionPayloadSchema.parse(full)).toMatchObject({
+      v: 3,
+      eligibilityYears: 2,
+      heightIn: 74,
+      weightLb: 205,
+      jerseyNumber: 7,
+      highSchoolId: 12,
+      hsGradYear: 2023,
+      classYear: "RS-SO",
+    });
+  });
+
+  it("refuses out-of-range numbers, other sites' links, and odd ids", () => {
+    expect(
+      issues({
+        ...full,
+        eligibilityYears: "9",
+        heightIn: "6'2",
+        weightLb: "2000",
+        classYear: "PHD",
+        espnUrl: "https://evil.example/college-football/player/_/id/1",
+        filmUrl: "https://evil.example/video",
+        currentSchoolId: "'; drop table schools; --",
+        highSchoolId: "-4",
+      }),
+    ).toEqual({
+      eligibilityYears: "Use a number from 0 to 6.",
+      heightIn: "Pick a height.",
+      weightLb: "Use pounds, from 80 to 500.",
+      classYear: "Pick a class.",
+      espnUrl: expect.stringContaining("ESPN profile link"),
+      filmUrl: expect.any(String),
+      currentSchoolId: "Pick the school again.",
+      highSchoolId: "Pick the high school again.",
+    });
+  });
+
+  it("wants a position for the sport, but reads old free-text ones", () => {
+    expect(issues({ ...full, position: "Point guard" })).toEqual({
+      position: "Pick a position for the sport.",
+    });
+    expect(
+      submissionPayloadSchema.parse({ ...base, v: 2, position: "Point guard" }),
+    ).toMatchObject({ position: "Point guard" });
+  });
+
+  it("drops fields it doesn't know", () => {
+    expect(
+      submissionPayloadSchema.parse({
+        ...full,
+        matchedPlayerId: 9,
+        status: "accepted",
+      }),
+    ).not.toHaveProperty("matchedPlayerId");
+  });
+
+  it("runs the cross-field rules on a half-filled form", () => {
+    expect(moveSubmissionRules({ move: "committed" })).toEqual([
+      {
+        path: "destinationSchool",
+        message: "Which school did they commit to?",
+      },
+    ]);
+    expect(moveSubmissionRules({ move: "announced" })).toEqual([]);
   });
 });
 

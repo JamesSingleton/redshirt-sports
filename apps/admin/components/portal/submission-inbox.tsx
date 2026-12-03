@@ -5,6 +5,7 @@ import {
   type FilmSubmission,
   type MoveSubmission,
   PLAYER_SUBMISSION_STATUSES,
+  playerClassLabel,
   SUBMISSION_MOVE_LABELS,
   SUBMITTER_ROLE_LABELS,
 } from "@redshirt-sports/db/portal";
@@ -55,10 +56,10 @@ function OutsideLink({ href }: { href: string }) {
 
 function Details({
   rows,
-  link,
+  links = [],
 }: {
   rows: (readonly [string, string | undefined])[];
-  link?: { label: string; href: string };
+  links?: { label: string; href: string | undefined }[];
 }) {
   return (
     <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
@@ -70,17 +71,31 @@ function Details({
             <dd className="min-w-0 break-words">{value}</dd>
           </div>
         ))}
-      {link ? (
-        <div className="flex gap-2 sm:col-span-2">
-          <dt className="text-muted-foreground shrink-0">{link.label}</dt>
-          <dd className="min-w-0 truncate">
-            <OutsideLink href={link.href} />
-          </dd>
-        </div>
-      ) : null}
+      {links.map(({ label, href }) =>
+        href ? (
+          <div key={label} className="flex gap-2 sm:col-span-2">
+            <dt className="text-muted-foreground shrink-0">{label}</dt>
+            <dd className="min-w-0 truncate">
+              <OutsideLink href={href} />
+            </dd>
+          </div>
+        ) : null,
+      )}
     </dl>
   );
 }
+
+const feetAndInches = (inches: number | undefined) =>
+  inches === undefined
+    ? undefined
+    : `${Math.floor(inches / 12)}′ ${inches % 12}″`;
+
+const place = (...parts: (string | undefined)[]) =>
+  parts.filter(Boolean).join(", ") || undefined;
+
+/** A school they picked from our list, or one they typed in for us to check. */
+const school = (name: string | undefined, id: unknown) =>
+  name && !id ? `${name} (typed, not on our list)` : name;
 
 function MoveDetails({ payload }: { payload: MoveSubmission }) {
   return (
@@ -88,13 +103,56 @@ function MoveDetails({ payload }: { payload: MoveSubmission }) {
       rows={[
         ["What happened", SUBMISSION_MOVE_LABELS[payload.move]],
         ["Sport", payload.sportSlug],
-        ["Position", payload.position],
-        ["Current school", payload.currentSchool],
-        ["New school", payload.destinationSchool],
         ["Date", payload.happenedOn],
+        ["Suffix", payload.playerSuffix],
+        ["Position", payload.position],
+        [
+          "Class",
+          payload.classYear
+            ? (playerClassLabel(payload.classYear) ?? payload.classYear)
+            : undefined,
+        ],
+        [
+          "Eligibility left",
+          payload.eligibilityYears === undefined
+            ? undefined
+            : String(payload.eligibilityYears),
+        ],
+        ["Grad transfer", payload.isGradTransfer ? "Yes" : undefined],
+        ["Height", feetAndInches(payload.heightIn)],
+        [
+          "Weight",
+          payload.weightLb === undefined ? undefined : `${payload.weightLb} lb`,
+        ],
+        [
+          "Jersey",
+          payload.jerseyNumber === undefined
+            ? undefined
+            : `#${payload.jerseyNumber}`,
+        ],
+        [
+          "Current school",
+          school(payload.currentSchool, payload.currentSchoolId),
+        ],
+        [
+          "New school",
+          school(payload.destinationSchool, payload.destinationSchoolId),
+        ],
+        ["High school", school(payload.highSchool, payload.highSchoolId)],
+        ["Hometown", place(payload.hometownCity, payload.hometownState)],
+        [
+          "HS class",
+          payload.hsGradYear === undefined
+            ? undefined
+            : String(payload.hsGradYear),
+        ],
         ["Note", payload.note],
       ]}
-      link={payload.link ? { label: "Link", href: payload.link } : undefined}
+      links={[
+        { label: "Link", href: payload.link },
+        { label: "ESPN", href: payload.espnUrl },
+        { label: "Film", href: payload.filmUrl },
+      ]}
     />
   );
 }
@@ -109,7 +167,7 @@ function FilmDetails({ payload }: { payload: FilmSubmission }) {
         ["Posted", payload.postedOn],
         ["Note", payload.note],
       ]}
-      link={{ label: "Film", href: payload.url }}
+      links={[{ label: "Film", href: payload.url }]}
     />
   );
 }

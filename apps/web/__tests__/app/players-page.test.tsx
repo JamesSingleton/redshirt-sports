@@ -213,7 +213,7 @@ describe("player profile page", () => {
     const facts = container.querySelector("dl")!;
     expect(facts).toHaveTextContent("Position");
     expect(within(facts).getByTitle("Quarterback")).toHaveTextContent("QB");
-    expect(within(facts).getByTitle("Redshirt junior")).toHaveTextContent(
+    expect(within(facts).getByTitle("Redshirt Junior")).toHaveTextContent(
       "R-Jr",
     );
     expect(within(facts).getByText(`6'3" / 215`)).toBeInTheDocument();
@@ -532,7 +532,7 @@ describe("player profile page", () => {
       within(unknown.container).getByText("Undisclosed"),
     ).toBeInTheDocument();
     expect(
-      within(unknown.container).getByTitle("Redshirt junior"),
+      within(unknown.container).getByTitle("Redshirt Junior"),
     ).toBeInTheDocument();
     expect(unknown.container.querySelector("dl")).not.toHaveTextContent(
       "Position",

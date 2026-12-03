@@ -199,7 +199,7 @@ export function NewPlayerForm({
   const hsGradYear = recruit ? entry.cycleYear : bio.hsGradYear;
   const [confirmedNew, setConfirmedNew] = useState(false);
   const [saving, startSave] = useTransition();
-  const [espnLink, setEspnLink] = useState("");
+  const [espnLink, setEspnLink] = useState(initial?.espnLink ?? "");
   const [espn, setEspn] = useState<Extract<EspnPrefill, { ok: true }> | null>(
     null,
   );
