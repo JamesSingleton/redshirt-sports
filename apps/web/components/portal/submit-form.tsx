@@ -583,6 +583,14 @@ export function SubmitForm() {
     if (result) status.current?.focus();
   }, [result]);
 
+  // Fixing a field clears its message; the rest wait for the next check.
+  useEffect(() => {
+    const watcher = form.watch((_, { name, type }) => {
+      if (name && type === "change") form.clearErrors(name);
+    });
+    return () => watcher.unsubscribe();
+  }, [form]);
+
   // A position belongs to a sport; a school to leave for only some moves.
   useEffect(() => {
     const position = form.getValues("position");
