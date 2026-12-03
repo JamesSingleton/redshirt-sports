@@ -57,12 +57,7 @@ const defaultColumns = {
   ...timestamps,
 };
 
-export const SEASON_TYPE_CODES = {
-  PRESEASON: 1,
-  REGULAR_SEASON: 2,
-  POSTSEASON: 3,
-  OFF_SEASON: 4,
-} as const;
+export { SEASON_TYPE_CODES } from "./season-type-codes";
 
 export const sportsTable = pgTable("sports", {
   id: text("id").primaryKey(),

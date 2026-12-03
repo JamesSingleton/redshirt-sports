@@ -328,7 +328,7 @@ describe("NavbarClient", () => {
     renderNav();
 
     await user.click(screen.getByRole("button", { name: "Open menu" }));
-    const sheet = screen.getByRole("dialog");
+    const sheet = await screen.findByRole("dialog");
 
     expect(
       within(sheet).getByRole("link", { name: "All College Football news" }),
@@ -362,16 +362,27 @@ describe("NavbarClient", () => {
     });
   });
 
+  it("labels an untitled column with an empty heading in the mobile sheet", async () => {
+    const user = userEvent.setup();
+    renderNav([{ ...aboutColumn, _key: "col-untitled", title: null }] as never);
+
+    await user.click(screen.getByRole("button", { name: "Open menu" }));
+    const sheet = await screen.findByRole("dialog");
+
+    expect(
+      within(sheet).getByRole("link", { name: "About Us" }),
+    ).toBeInTheDocument();
+  });
+
   it("omits the sport name in a single-sport mobile rankings menu", async () => {
     const user = userEvent.setup();
     renderNav([singleSportRankingsMenu, shopLink]);
 
     await user.click(screen.getByRole("button", { name: "Open menu" }));
 
-    expect(screen.getByRole("link", { name: "FCS Top 25" })).toHaveAttribute(
-      "href",
-      "/college/football/rankings/fcs",
-    );
+    expect(
+      await screen.findByRole("link", { name: "FCS Top 25" }),
+    ).toHaveAttribute("href", "/college/football/rankings/fcs");
   });
 
   it("lists rankings menu links in the mobile sheet", async () => {
@@ -379,7 +390,7 @@ describe("NavbarClient", () => {
     renderNav([linksRankingsMenu]);
 
     await user.click(screen.getByRole("button", { name: "Open menu" }));
-    const sheet = screen.getByRole("dialog");
+    const sheet = await screen.findByRole("dialog");
 
     expect(
       within(sheet).getByRole("link", { name: "FCS Ratings & SOS" }),
@@ -421,7 +432,7 @@ describe("NavbarClient", () => {
     const { rerender } = renderNav();
 
     await user.click(screen.getByRole("button", { name: "Open menu" }));
-    expect(screen.getByRole("dialog")).toHaveAttribute("data-open");
+    expect(await screen.findByRole("dialog")).toHaveAttribute("data-open");
 
     mockUsePathname.mockReturnValue("/college/football/news");
     rerender(

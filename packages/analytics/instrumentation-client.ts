@@ -1,29 +1,30 @@
-import posthog from "posthog-js";
-
-import { keys } from "./keys";
-import { posthogBeforeSend } from "./posthog-before-send";
-
+/**
+ * Starts PostHog once the page has loaded and the browser is idle, so neither
+ * posthog-js nor its env validation (zod) is in the JS that blocks first
+ * paint and hydration. The initial pageview is still captured on init, and
+ * `analytics` calls made earlier are queued (see `./index`).
+ */
 export const initializeAnalytics = () => {
-  const { NEXT_PUBLIC_POSTHOG_KEY, NEXT_PUBLIC_POSTHOG_HOST } = keys();
+  if (typeof window === "undefined") return;
 
-  if (!(NEXT_PUBLIC_POSTHOG_KEY && NEXT_PUBLIC_POSTHOG_HOST)) {
-    return;
+  const start = () => {
+    import("./posthog-client")
+      .then(({ startPostHog }) => startPostHog())
+      .catch(() => {
+        // Blocked or offline: analytics stays off for this page view.
+      });
+  };
+  const whenIdle = () => {
+    if ("requestIdleCallback" in window) {
+      window.requestIdleCallback(start, { timeout: 4000 });
+    } else {
+      setTimeout(start, 1);
+    }
+  };
+
+  if (document.readyState === "complete") {
+    whenIdle();
+  } else {
+    window.addEventListener("load", whenIdle, { once: true });
   }
-
-  posthog.init(NEXT_PUBLIC_POSTHOG_KEY, {
-    before_send: posthogBeforeSend,
-    // PostHog managed reverse proxy (CNAME p -> PostHog) so ad blockers don't drop events.
-    api_host: "https://p.redshirtsports.com",
-    ui_host: "https://us.posthog.com",
-    defaults: "2026-01-30",
-    capture_dead_clicks: true,
-    capture_exceptions: true,
-    debug: process.env.NODE_ENV === "development",
-    // Opt out of capturing by default in development
-    loaded: (ph) => {
-      if (process.env.NODE_ENV === "development") {
-        ph.opt_out_capturing();
-      }
-    },
-  });
 };

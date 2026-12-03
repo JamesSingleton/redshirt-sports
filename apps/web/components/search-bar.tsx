@@ -1,6 +1,5 @@
 "use client";
 
-import { client } from "@redshirt-sports/sanity/client";
 import { postsSearchQuery } from "@redshirt-sports/sanity/queries";
 import {
   Autocomplete,
@@ -29,8 +28,31 @@ interface SearchBarProps {
   className?: string;
 }
 
+let sanityClient:
+  | Promise<typeof import("@redshirt-sports/sanity/client")>
+  | undefined;
+
+/**
+ * The Sanity client (with rxjs) is only needed once someone searches, so it
+ * stays out of every page's first-load JS. Hovering or focusing the field
+ * starts the download, which normally finishes before the first keystroke.
+ * A failed download is forgotten so the next search retries it.
+ */
+function loadSanityClient() {
+  sanityClient ??= import("@redshirt-sports/sanity/client").catch((error) => {
+    sanityClient = undefined;
+    throw error;
+  });
+  return sanityClient;
+}
+
+function prefetchSanityClient() {
+  loadSanityClient().catch(() => {});
+}
+
 async function searchPosts(query: string): Promise<SearchResult[]> {
   try {
+    const { client } = await loadSanityClient();
     return (await client.fetch(postsSearchQuery, { q: query })) ?? [];
   } catch (error) {
     console.error("Search error:", error);
@@ -65,6 +87,8 @@ export function SearchBar({
       role="search"
       className={cn("relative", className)}
       onSubmit={(event) => event.preventDefault()}
+      onPointerEnter={prefetchSanityClient}
+      onFocus={prefetchSanityClient}
     >
       <Autocomplete
         value={text}
