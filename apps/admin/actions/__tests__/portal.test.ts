@@ -39,6 +39,11 @@ const db = vi.hoisted(() => {
     matchEspnIds: vi.fn(),
     resolvePortalActor: vi.fn(),
     searchPortalSchools: vi.fn(),
+    searchHighSchools: vi.fn(),
+    listHighSchools: vi.fn(),
+    createHighSchool: vi.fn(),
+    updateHighSchool: vi.fn(),
+    mergeHighSchools: vi.fn(),
     updatePlayerBio: vi.fn(),
     updatePlayerSport: vi.fn(),
     updateRecruitmentDetails: vi.fn(),
@@ -72,6 +77,17 @@ vi.mock("@/lib/revalidate-web-portal", () => ({
   expireWebPortalTags: mockExpireWeb,
 }));
 vi.mock("next/cache", () => ({ revalidatePath: mockRevalidatePath }));
+vi.mock("@redshirt-sports/sanity/client", () => ({
+  urlFor: (image: { asset: { _ref: string } }) => {
+    const builder = {
+      width: () => builder,
+      height: () => builder,
+      fit: () => builder,
+      url: () => `logo:${image.asset._ref}`,
+    };
+    return builder;
+  },
+}));
 const { mockFetchAthlete } = vi.hoisted(() => ({ mockFetchAthlete: vi.fn() }));
 vi.mock("@redshirt-sports/clients/espn", async (importActual) => ({
   ...(await importActual<typeof import("@redshirt-sports/clients/espn")>()),
@@ -86,9 +102,11 @@ import {
   acceptFilmSubmissionAction,
   addPlayerExternalIdAction,
   addPlayerFilmAction,
+  createHighSchoolAction,
   createPortalPlayerAction,
   dismissPortalDuplicate,
   enterPortal,
+  findHighSchools,
   findPortalDuplicates,
   findPortalSchools,
   getDuplicateQueue,
@@ -97,6 +115,7 @@ import {
   getPortalPlayerPage,
   getSubmissionForEntry,
   getSubmissionInbox,
+  mergeHighSchoolsAction,
   mergePortalPlayers,
   prefillFromEspn,
   pushPortalToSite,
@@ -106,6 +125,7 @@ import {
   removePlayerFilmAction,
   reviewSubmission,
   saveEnrollmentStartYear,
+  saveHighSchool,
   savePlayerBio,
   savePlayerSport,
   saveRecruitmentDetails,
@@ -169,8 +189,100 @@ describe("portal admin actions", () => {
       expect(db.findSimilarPlayers).toHaveBeenCalledWith("x".repeat(200), {
         limit: 20,
       });
+      db.searchPortalSchools.mockResolvedValue([]);
       await findPortalSchools("y".repeat(200));
       expect(db.searchPortalSchools).toHaveBeenCalledWith("y".repeat(80));
+      await findHighSchools("z".repeat(200));
+      expect(db.searchHighSchools).toHaveBeenCalledWith("z".repeat(80));
+    });
+
+    it("gives schools a logo only when they have an image", async () => {
+      db.searchPortalSchools.mockResolvedValue([
+        { id: "a", name: "Montana", image: null },
+        {
+          id: "b",
+          name: "VMI",
+          image: { asset: { _ref: "image-abc123-200x200-png" } },
+        },
+      ]);
+      const schools = await findPortalSchools("mon");
+      expect(schools[0]).toEqual({ id: "a", name: "Montana", logoUrl: null });
+      expect(schools[1]?.logoUrl).toBe("logo:image-abc123-200x200-png");
+      expect(schools[1]).not.toHaveProperty("image");
+    });
+  });
+
+  describe("high schools", () => {
+    const school = {
+      id: 4,
+      name: "Benedictine College Prep",
+      city: "Richmond",
+      state: "VA",
+    };
+
+    it("adds a school and refuses a blank name", async () => {
+      db.createHighSchool.mockResolvedValue(school);
+      expect(
+        await createHighSchoolAction({
+          name: " Benedictine College Prep ",
+          city: "Richmond",
+          state: "VA",
+        }),
+      ).toMatchObject({ ok: true, school });
+      expect(db.createHighSchool).toHaveBeenCalledWith({
+        name: "Benedictine College Prep",
+        city: "Richmond",
+        state: "VA",
+      });
+      expect(await createHighSchoolAction({ name: "  " })).toMatchObject({
+        ok: false,
+      });
+      expect(db.createHighSchool).toHaveBeenCalledTimes(1);
+    });
+
+    it("says how many players a save touched", async () => {
+      db.updateHighSchool.mockResolvedValue({ ...school, players: 2 });
+      expect(
+        await saveHighSchool({
+          id: "4",
+          school: { name: "Benedictine", city: "", state: "VA" },
+        }),
+      ).toMatchObject({
+        ok: true,
+        message: expect.stringContaining("2 players"),
+        school,
+      });
+      expect(db.updateHighSchool).toHaveBeenCalledWith({
+        id: 4,
+        name: "Benedictine",
+        city: null,
+        state: "VA",
+        actorUserId: "user_admin",
+      });
+    });
+
+    it("merges and reports a refused merge", async () => {
+      db.mergeHighSchools.mockResolvedValue({
+        id: 4,
+        name: "Benedictine",
+        moved: 1,
+      });
+      expect(
+        await mergeHighSchoolsAction({ fromId: 5, intoId: 4 }),
+      ).toMatchObject({
+        ok: true,
+        message: "Merged into Benedictine. 1 player moved.",
+      });
+      db.mergeHighSchools.mockRejectedValue(
+        new db.PortalWriteError(
+          "high_school_merge_same",
+          "Pick a different school to keep.",
+        ),
+      );
+      expect(await mergeHighSchoolsAction({ fromId: 4, intoId: 4 })).toEqual({
+        ok: false,
+        message: "Pick a different school to keep.",
+      });
     });
   });
 

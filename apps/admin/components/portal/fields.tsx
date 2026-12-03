@@ -18,9 +18,8 @@ import {
   SelectValue,
 } from "@redshirt-sports/ui/components/select";
 import { whenSelected } from "@redshirt-sports/ui/lib/utils";
-import { useEffect, useId, useState } from "react";
+import { useId } from "react";
 
-import { findPortalSchools } from "@/actions/portal";
 import { SOURCE_LABELS } from "@/components/portal/labels";
 
 export {
@@ -28,6 +27,13 @@ export {
   SOURCE_LABELS,
   STATUS_LABELS,
 } from "@/components/portal/labels";
+export {
+  EMPTY_SCHOOL,
+  HighSchoolPicker,
+  type HighSchoolValue,
+  SchoolPicker,
+  type SchoolValue,
+} from "@/components/portal/school-pickers";
 
 /** The cycle a move belongs to: the season the player would next play. */
 export function defaultCycleYear(now = new Date()) {
@@ -169,127 +175,6 @@ export function DateField({
         onChange={(next) => onChange(next ?? "")}
         label={label}
       />
-    </div>
-  );
-}
-
-export interface SchoolValue {
-  schoolId: string | null;
-  schoolName: string | null;
-  /** What the field shows. */
-  label: string;
-}
-
-export const EMPTY_SCHOOL: SchoolValue = {
-  schoolId: null,
-  schoolName: null,
-  label: "",
-};
-
-/**
- * Pick a school from the database (so the site shows its logo), or keep the
- * typed name for a school we don't have (NAIA, JUCO).
- */
-export function SchoolPicker({
-  label,
-  value,
-  onChange,
-}: {
-  label: string;
-  value: SchoolValue;
-  onChange: (value: SchoolValue) => void;
-}) {
-  const id = useId();
-  const [query, setQuery] = useState(value.label);
-  const [results, setResults] = useState<
-    Awaited<ReturnType<typeof findPortalSchools>>
-  >([]);
-  const [open, setOpen] = useState(false);
-
-  useEffect(() => setQuery(value.label), [value.label]);
-
-  useEffect(() => {
-    const needle = query.trim();
-    if (!open || needle.length < 2) {
-      setResults([]);
-      return;
-    }
-    let cancelled = false;
-    const timer = setTimeout(async () => {
-      const found = await findPortalSchools(needle);
-      if (!cancelled) setResults(found);
-    }, 200);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [query, open]);
-
-  const typed = query.trim();
-  return (
-    <div className="relative flex flex-col gap-1.5">
-      <Label htmlFor={id}>{label}</Label>
-      <Input
-        id={id}
-        className="w-64"
-        autoComplete="off"
-        value={query}
-        placeholder="Search schools"
-        onFocus={() => setOpen(true)}
-        onBlur={() => setTimeout(() => setOpen(false), 150)}
-        onChange={(event) => {
-          setQuery(event.target.value);
-          onChange(EMPTY_SCHOOL);
-        }}
-      />
-      {value.schoolId === null && value.schoolName ? (
-        <p className="text-muted-foreground text-xs">
-          Not in our schools; shows with a generic crest.
-        </p>
-      ) : null}
-      {open && typed.length >= 2 ? (
-        <ul className="bg-popover absolute top-full z-20 mt-1 w-72 overflow-hidden rounded-md border shadow-md">
-          {results.map((school) => (
-            <li key={school.id}>
-              <button
-                type="button"
-                className="hover:bg-accent w-full px-3 py-2 text-left text-sm"
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => {
-                  const name = school.name ?? school.shortName ?? school.id;
-                  onChange({
-                    schoolId: school.id,
-                    schoolName: null,
-                    label: name,
-                  });
-                  setOpen(false);
-                }}
-              >
-                {school.name}
-                {school.shortName && school.shortName !== school.name ? (
-                  <span className="text-muted-foreground">
-                    {" "}
-                    · {school.shortName}
-                  </span>
-                ) : null}
-              </button>
-            </li>
-          ))}
-          <li>
-            <button
-              type="button"
-              className="hover:bg-accent text-muted-foreground w-full border-t px-3 py-2 text-left text-sm"
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => {
-                onChange({ schoolId: null, schoolName: typed, label: typed });
-                setOpen(false);
-              }}
-            >
-              Use “{typed}” (not in our schools)
-            </button>
-          </li>
-        </ul>
-      ) : null}
     </div>
   );
 }

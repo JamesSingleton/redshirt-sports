@@ -304,6 +304,13 @@ describe("portal admin queries", () => {
       montana,
     ]);
     expect(await searchPortalSchools("m")).toEqual([]);
+    // A prefix beats a match in the middle, even with no abbreviation.
+    await db
+      .insert(schoolsTable)
+      .values({ name: "Belmont Abbey", sanityId: "sanity-belmont-abbey" });
+    expect(
+      (await searchPortalSchools("mon")).map((school) => school.name),
+    ).toEqual(["Montana", "Belmont Abbey"]);
     expect(await searchPortalSchools("%")).toEqual([]);
   });
 });

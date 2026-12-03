@@ -25,6 +25,7 @@ import {
   acceptFilmSubmission,
   addPlayerExternalId,
   addPlayerFilm,
+  createHighSchool,
   createPortalPlayer,
   dismissDuplicate,
   dropStagedRecruitment,
@@ -35,12 +36,14 @@ import {
   getPortalPendingSummary,
   getPortalPlayer,
   listDuplicateCandidates,
+  listHighSchools,
   listPlayerExternalIds,
   listPlayerSubmissions,
   listPortalPlayers,
   listPortalSports,
   listStagedRecruitments,
   matchEspnIds,
+  mergeHighSchools,
   mergePlayers,
   openRecruitment,
   PortalWriteError,
@@ -53,14 +56,17 @@ import {
   removePlayerFilm,
   resolvePortalActor,
   reviewPlayerSubmission,
+  searchHighSchools,
   searchPortalSchools,
   setPlayerHidden,
   updateEnrollmentStartYear,
+  updateHighSchool,
   updatePlayerBio,
   updatePlayerSport,
   updateRecruitmentDetails,
   voidRecruitmentEvent,
 } from "@redshirt-sports/db/queries";
+import { urlFor } from "@redshirt-sports/sanity/client";
 import * as Sentry from "@sentry/nextjs";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -209,8 +215,16 @@ const bioSchema = z.object({
   suffix: optionalText(10),
   hometownCity: optionalText(80),
   hometownState: optionalText(40),
+  /** A school on the list; wins over a typed name. */
+  highSchoolId: optionalInt(1, Number.MAX_SAFE_INTEGER),
   highSchoolName: optionalText(120),
   hsGradYear: optionalInt(1990, 2100),
+});
+
+const highSchoolSchema = z.object({
+  name: z.string().trim().min(1, "Required.").max(120),
+  city: optionalText(80),
+  state: optionalText(40),
 });
 
 const playerId = z.coerce.number().int().positive();
@@ -452,8 +466,45 @@ export async function prefillFromEspn(url: string): Promise<EspnPrefill> {
 
 export async function findPortalSchools(query: string) {
   await requireArea("portal", "recruiting");
-  return searchPortalSchools(query.slice(0, 80));
+  const schools = await searchPortalSchools(query.slice(0, 80));
+  return schools.map(({ image, ...school }) => ({
+    ...school,
+    logoUrl: schoolLogoUrl(image),
+  }));
 }
+
+/** A small square logo for a school's Sanity image, or null. */
+function schoolLogoUrl(image: unknown) {
+  const ref = (image as { asset?: { _ref?: unknown } } | null)?.asset?._ref;
+  if (typeof ref !== "string") return null;
+  try {
+    return urlFor(image as Parameters<typeof urlFor>[0])
+      .width(40)
+      .height(40)
+      .fit("max")
+      .url();
+  } catch {
+    return null;
+  }
+}
+
+/** High schools on the list matching what was typed, for the bio picker. */
+export async function findHighSchools(query: string) {
+  await requireArea("portal", "recruiting");
+  return searchHighSchools(query.slice(0, 80));
+}
+
+/** The High schools page: the list (or a search of it) and what's waiting to push. */
+export async function getHighSchoolsPage(query?: string) {
+  await requireArea("portal", "recruiting");
+  const [schools, pending] = await Promise.all([
+    listHighSchools({ query: query?.slice(0, 80) }),
+    getPortalPendingSummary(),
+  ]);
+  return { schools, pending };
+}
+
+export type HighSchoolsPage = Awaited<ReturnType<typeof getHighSchoolsPage>>;
 
 // ---------- Writes ----------
 
@@ -660,6 +711,94 @@ export async function savePlayerBio(input: {
     });
     refresh(id.data);
     return { ok: true, message: "Saved.", playerId: id.data };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+// ---------- High schools ----------
+
+export type HighSchoolActionResult = PortalActionResult & {
+  school?: {
+    id: number;
+    name: string;
+    city: string | null;
+    state: string | null;
+  };
+};
+
+function refreshHighSchools() {
+  for (const desk of ["/portal", "/recruiting"]) {
+    revalidatePath(`${desk}/high-schools`);
+    // A rename or merge changes names on player pages.
+    revalidatePath(desk, "layout");
+  }
+}
+
+export async function createHighSchoolAction(
+  input: unknown,
+): Promise<HighSchoolActionResult> {
+  await requireArea("portal", "recruiting");
+  const parsed = highSchoolSchema.safeParse(input);
+  if (!parsed.success) return invalid(parsed.error);
+  try {
+    const school = await createHighSchool(parsed.data);
+    refreshHighSchools();
+    return { ok: true, message: `Added ${school.name}.`, school };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+export async function saveHighSchool(input: {
+  id: unknown;
+  school: unknown;
+}): Promise<HighSchoolActionResult> {
+  await requireArea("portal", "recruiting");
+  const id = positiveId.safeParse(input.id);
+  if (!id.success) return invalid(id.error);
+  const parsed = highSchoolSchema.safeParse(input.school);
+  if (!parsed.success) return invalid(parsed.error);
+  try {
+    const { players, ...school } = await updateHighSchool({
+      ...parsed.data,
+      id: id.data,
+      actorUserId: await actorId(),
+    });
+    refreshHighSchools();
+    return {
+      ok: true,
+      message:
+        players > 0
+          ? `Saved. ${players} player${players === 1 ? "" : "s"} updated; push to publish.`
+          : "Saved.",
+      school,
+    };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+export async function mergeHighSchoolsAction(input: {
+  fromId: unknown;
+  intoId: unknown;
+}): Promise<PortalActionResult> {
+  await requireArea("portal", "recruiting");
+  const fromId = positiveId.safeParse(input.fromId);
+  if (!fromId.success) return invalid(fromId.error);
+  const intoId = positiveId.safeParse(input.intoId);
+  if (!intoId.success) return invalid(intoId.error);
+  try {
+    const merged = await mergeHighSchools({
+      fromId: fromId.data,
+      intoId: intoId.data,
+      actorUserId: await actorId(),
+    });
+    refreshHighSchools();
+    return {
+      ok: true,
+      message: `Merged into ${merged.name}. ${merged.moved} player${merged.moved === 1 ? "" : "s"} moved.`,
+    };
   } catch (error) {
     return failure(error);
   }

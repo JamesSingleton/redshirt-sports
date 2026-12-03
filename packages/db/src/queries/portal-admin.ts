@@ -24,6 +24,7 @@ import {
   sportsTable,
   usersTable,
 } from "../schema";
+import { resolveHighSchool } from "./high-schools";
 import { listPlayerFilm } from "./player-film";
 import {
   type CreatePlayerInput,
@@ -316,6 +317,7 @@ export async function getPortalPlayer(playerId: number) {
       slug: playersTable.slug,
       hometownCity: playersTable.hometownCity,
       hometownState: playersTable.hometownState,
+      highSchoolId: playersTable.highSchoolId,
       highSchoolName: playersTable.highSchoolName,
       hsGradYear: playersTable.hsGradYear,
       mergedIntoId: playersTable.mergedIntoId,
@@ -490,6 +492,7 @@ export interface UpdatePlayerBioInput {
   suffix?: string | null;
   hometownCity?: string | null;
   hometownState?: string | null;
+  highSchoolId?: number | null;
   highSchoolName?: string | null;
   hsGradYear?: number | null;
   actorUserId?: string | null;
@@ -506,6 +509,7 @@ export async function updatePlayerBio(input: UpdatePlayerBioInput) {
       suffix: playersTable.suffix,
       hometownCity: playersTable.hometownCity,
       hometownState: playersTable.hometownState,
+      highSchoolId: playersTable.highSchoolId,
       highSchoolName: playersTable.highSchoolName,
       hsGradYear: playersTable.hsGradYear,
     };
@@ -517,6 +521,12 @@ export async function updatePlayerBio(input: UpdatePlayerBioInput) {
     const firstName = input.firstName.trim();
     const lastName = input.lastName.trim();
     const suffix = input.suffix?.trim() || null;
+    const highSchool = await resolveHighSchool(tx, {
+      highSchoolId: input.highSchoolId,
+      highSchoolName: input.highSchoolName,
+      city: input.hometownCity,
+      state: input.hometownState,
+    });
     const [after] = await tx
       .update(playersTable)
       .set({
@@ -527,7 +537,8 @@ export async function updatePlayerBio(input: UpdatePlayerBioInput) {
         nameSearch: normalizePlayerName(firstName, lastName, suffix),
         hometownCity: input.hometownCity?.trim() || null,
         hometownState: input.hometownState?.trim() || null,
-        highSchoolName: input.highSchoolName?.trim() || null,
+        highSchoolId: highSchool?.id ?? null,
+        highSchoolName: highSchool?.name ?? null,
         hsGradYear: input.hsGradYear ?? null,
       })
       .where(eq(playersTable.id, input.playerId))
@@ -700,16 +711,34 @@ export async function searchPortalSchools(query: string, limit = 10) {
   const needle = query.trim().replaceAll("%", "").replaceAll("_", "");
   if (needle.length < 2) return [];
   const pattern = `%${needle}%`;
-  return db
-    .select({
-      id: schoolsTable.id,
-      name: schoolsTable.name,
-      shortName: schoolsTable.shortName,
-    })
-    .from(schoolsTable)
-    .where(
-      sql`${schoolsTable.name} ilike ${pattern} or ${schoolsTable.shortName} ilike ${pattern}`,
-    )
-    .orderBy(asc(schoolsTable.name))
-    .limit(limit);
+  const prefix = `${needle}%`;
+  return (
+    db
+      .select({
+        id: schoolsTable.id,
+        name: schoolsTable.name,
+        shortName: schoolsTable.shortName,
+        abbreviation: schoolsTable.abbreviation,
+        image: schoolsTable.image,
+      })
+      .from(schoolsTable)
+      .where(
+        sql`${schoolsTable.name} ilike ${pattern} or ${schoolsTable.shortName} ilike ${pattern} or ${schoolsTable.abbreviation} ilike ${prefix}`,
+      )
+      // Best first: "VMI" or "Mont" at the start, then at the start of a word
+      // ("University of Montana"), then anywhere. CASE, not a boolean sort: a
+      // school with no abbreviation compares as null, and nulls sort first.
+      .orderBy(
+        sql`case
+          when ${schoolsTable.abbreviation} ilike ${needle}
+            or ${schoolsTable.shortName} ilike ${prefix}
+            or ${schoolsTable.name} ilike ${prefix} then 0
+          when ${schoolsTable.name} ilike ${`% ${needle}%`}
+            or ${schoolsTable.shortName} ilike ${`% ${needle}%`} then 1
+          else 2
+        end`,
+        asc(schoolsTable.name),
+      )
+      .limit(limit)
+  );
 }

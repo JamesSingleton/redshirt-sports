@@ -380,6 +380,9 @@ export async function mergePlayers(input: {
       update public.players s
       set hometown_city = coalesce(s.hometown_city, l.hometown_city),
           hometown_state = coalesce(s.hometown_state, l.hometown_state),
+          -- The link and its name copy move together.
+          high_school_id = case when s.high_school_name is null
+            then l.high_school_id else s.high_school_id end,
           high_school_name = coalesce(s.high_school_name, l.high_school_name),
           hs_grad_year = coalesce(s.hs_grad_year, l.hs_grad_year),
           updated_at = now()

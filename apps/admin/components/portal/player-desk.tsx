@@ -141,6 +141,7 @@ function BioCard({ player }: { player: Player }) {
     suffix: asText(player.suffix),
     hometownCity: asText(player.hometownCity),
     hometownState: asText(player.hometownState),
+    highSchoolId: player.highSchoolId,
     highSchoolName: asText(player.highSchoolName),
     hsGradYear: asText(player.hsGradYear),
   });

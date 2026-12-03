@@ -11,6 +11,7 @@ import {
   schoolsTable,
   sportsTable,
 } from "../schema";
+import { resolveHighSchool } from "./high-schools";
 
 export type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 export type DbExecutor = typeof db | DbTransaction;
@@ -43,7 +44,10 @@ export class PortalWriteError extends Error {
       | "already_in_college"
       | "class_mismatch"
       | "enrollment_not_found"
-      | "invalid_years",
+      | "invalid_years"
+      | "high_school_not_found"
+      | "high_school_exists"
+      | "high_school_merge_same",
     message: string,
   ) {
     super(message);
@@ -111,6 +115,9 @@ export interface CreatePlayerInput {
   suffix?: string | null;
   hometownCity?: string | null;
   hometownState?: string | null;
+  /** The school on the list; wins over `highSchoolName`. */
+  highSchoolId?: number | null;
+  /** A typed name, found on the list or added to it. */
   highSchoolName?: string | null;
   hsGradYear?: number | null;
   actorUserId?: string | null;
@@ -123,6 +130,12 @@ export async function createPlayer(
   const firstName = input.firstName.trim();
   const lastName = input.lastName.trim();
   const suffix = input.suffix?.trim() || null;
+  const highSchool = await resolveHighSchool(tx, {
+    highSchoolId: input.highSchoolId,
+    highSchoolName: input.highSchoolName,
+    city: input.hometownCity,
+    state: input.hometownState,
+  });
   const [player] = await tx
     .insert(playersTable)
     .values({
@@ -133,7 +146,8 @@ export async function createPlayer(
       nameSearch: normalizePlayerName(firstName, lastName, suffix),
       hometownCity: input.hometownCity?.trim() || null,
       hometownState: input.hometownState?.trim() || null,
-      highSchoolName: input.highSchoolName?.trim() || null,
+      highSchoolId: highSchool?.id ?? null,
+      highSchoolName: highSchool?.name ?? null,
       hsGradYear: input.hsGradYear ?? null,
       pendingSince: sql`now()`,
     })
